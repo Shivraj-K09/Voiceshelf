@@ -8,6 +8,8 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { MainAction, TextAction } from "@/components/screen";
 
 type PanelProps = {
+  /** Keep the panel mounted and set this to false, so it can slide away. */
+  open: boolean;
   title: string;
   onClose: () => void;
   /** "drawer" slides in from the right on large screens. */
@@ -17,18 +19,19 @@ type PanelProps = {
 };
 
 /** A window over the player: a sheet from the bottom on phones, a card or drawer on larger screens. */
-export function Panel({ title, onClose, shape = "card", className, children }: PanelProps) {
+export function Panel({ open, title, onClose, shape = "card", className, children }: PanelProps) {
   const drawer = shape === "drawer";
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
         showCloseButton={false}
         className={cn(
           "top-auto bottom-0 left-0 flex w-full max-w-none translate-none flex-col gap-0 overflow-y-auto rounded-none rounded-t-[1.9375rem] p-5 pt-6 text-base ring-0 sm:max-w-none",
-          "data-open:slide-in-from-bottom-10 data-open:zoom-in-100 data-closed:zoom-out-100",
+          "shadow-[0_1.5rem_5rem_-1rem_rgb(33_28_38/0.35)] ease-glide data-closed:duration-200 data-open:duration-400",
+          "max-md:data-closed:slide-out-to-bottom max-md:data-closed:zoom-out-100 max-md:data-open:fade-in-100 max-md:data-open:slide-in-from-bottom max-md:data-open:zoom-in-100",
           drawer
-            ? "max-md:max-h-[90dvh] md:top-0 md:right-0 md:left-auto md:h-dvh md:max-h-none md:w-200 md:max-w-[92vw] md:rounded-none md:px-10 md:pt-8 md:data-open:slide-in-from-right-10 md:data-open:slide-in-from-bottom-0"
-            : "max-h-[90dvh] md:top-1/2 md:bottom-auto md:left-1/2 md:w-166 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[1.9375rem] md:p-4.75 md:pt-5.5",
+            ? "max-md:max-h-[90dvh] md:top-0 md:right-0 md:left-auto md:h-dvh md:max-h-none md:w-200 md:max-w-[92vw] md:rounded-none md:px-10 md:pt-8 md:data-closed:slide-out-to-right md:data-closed:zoom-out-100 md:data-open:fade-in-100 md:data-open:slide-in-from-right md:data-open:zoom-in-100"
+            : "max-h-[90dvh] md:top-1/2 md:bottom-auto md:left-1/2 md:w-166 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[1.9375rem] md:p-4.75 md:pt-5.5 md:data-closed:slide-out-to-bottom-4 md:data-open:slide-in-from-bottom-8",
           className,
         )}
       >
@@ -40,14 +43,16 @@ export function Panel({ title, onClose, shape = "card", className, children }: P
             <XIcon className="size-6" />
           </DialogClose>
         </div>
-        {children}
+        <div key={title} className="animate-arrive">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
 export function PanelList({ className, ...props }: ComponentProps<"ul">) {
-  return <ul className={cn("mt-7 flex flex-col gap-1.5 pb-3 md:mt-6", className)} {...props} />;
+  return <ul className={cn("stagger mt-7 flex flex-col gap-1.5 pb-3 md:mt-6", className)} {...props} />;
 }
 
 type PanelRowProps = {
@@ -70,7 +75,7 @@ export function PanelRow({ icon: Icon, label, detail, lang, selected, end: End =
         onClick={onClick}
         aria-current={selected || undefined}
         className={cn(
-          "flex min-h-16 w-full items-center gap-4 rounded-2xl px-3.5 py-2 text-left transition-colors lg:min-h-17",
+          "group/row flex min-h-16 w-full items-center gap-4 rounded-2xl px-3.5 py-2 text-left transition-[background-color,scale] duration-200 active:scale-[0.985] lg:min-h-17",
           selected ? "bg-accent" : "hover:bg-secondary/70",
           className,
         )}
@@ -82,7 +87,7 @@ export function PanelRow({ icon: Icon, label, detail, lang, selected, end: End =
           </span>
           {detail && <span className="block text-sm whitespace-pre-wrap text-muted-foreground lg:text-base">{detail}</span>}
         </span>
-        <End className="size-5 shrink-0 text-leaf" />
+        <End className="size-5 shrink-0 text-leaf transition-transform duration-300 ease-glide group-hover/row:translate-x-1" />
       </button>
     </li>
   );

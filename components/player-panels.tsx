@@ -29,10 +29,12 @@ type PlayerPanelsProps = {
   free: boolean;
   language: Language;
   speed: string;
+  /** False while the last panel slides away. */
+  open: boolean;
   /** Language or place waiting for a yes. */
   nextLanguage: Language;
   skipTo: string;
-  open: (view: PlayerView) => void;
+  show: (view: PlayerView) => void;
   close: () => void;
   onSpeed: (speed: string) => void;
   onLanguage: (language: Language) => void;
@@ -45,7 +47,7 @@ const plural = (count: number) => `${count} characters met`;
 
 /** Every window that opens over the player. */
 export function PlayerPanels(props: PlayerPanelsProps) {
-  const { view, book, scene, free, language, speed, nextLanguage, skipTo, open, close } = props;
+  const { view, book, scene, free, language, speed, nextLanguage, skipTo, open, show, close } = props;
   const router = useRouter();
   const current = languages.find(({ code }) => code === language)!;
   const next = languages.find(({ code }) => code === nextLanguage)!;
@@ -53,23 +55,23 @@ export function PlayerPanels(props: PlayerPanelsProps) {
   switch (view) {
     case "menu":
       return (
-        <Panel title={free ? "Sample menu" : "Book menu"} onClose={close}>
+        <Panel open={open} title={free ? "Sample menu" : "Book menu"} onClose={close}>
           <PanelList>
-            {!free && <PanelRow icon={ListIcon} label="Chapters" detail={scene.place} onClick={() => open("chapters")} />}
+            {!free && <PanelRow icon={ListIcon} label="Chapters" detail={scene.place} onClick={() => show("chapters")} />}
             <PanelRow
               icon={UsersIcon}
               label="Cast library"
               detail={free ? "Nora and Mr Hale" : plural(book.met.length)}
-              onClick={() => open("cast")}
+              onClick={() => show("cast")}
             />
-            <PanelRow icon={GaugeIcon} label="Playback speed" detail={speed} onClick={() => open("speed")} />
-            <PanelRow icon={LanguagesIcon} label="Listen in" detail={current.name} onClick={() => open("language")} />
+            <PanelRow icon={GaugeIcon} label="Playback speed" detail={speed} onClick={() => show("speed")} />
+            <PanelRow icon={LanguagesIcon} label="Listen in" detail={current.name} onClick={() => show("language")} />
             {free ? (
               <PanelRow icon={BookOpenIcon} label="Add your book" onClick={() => router.push("/add")} />
             ) : (
               <>
                 <PanelRow icon={LibraryIcon} label="My books" onClick={() => router.push("/books")} />
-                <PanelRow icon={BookmarkIcon} label="Save and leave" onClick={() => open("save")} />
+                <PanelRow icon={BookmarkIcon} label="Save and leave" onClick={() => show("save")} />
               </>
             )}
           </PanelList>
@@ -78,7 +80,7 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "speed":
       return (
-        <Panel title="Playback speed" onClose={close}>
+        <Panel open={open} title="Playback speed" onClose={close}>
           <PanelList>
             {speeds.map((option) => (
               <PanelRow
@@ -96,7 +98,7 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "chapters":
       return (
-        <Panel title="Chapters" onClose={close}>
+        <Panel open={open} title="Chapters" onClose={close}>
           <PanelList>
             {chapters.map(({ number, title, detail, state }) => (
               <PanelRow
@@ -116,11 +118,11 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "language":
       return (
-        <Panel title="Listen in" onClose={close} className="md:w-180">
+        <Panel open={open} title="Listen in" onClose={close} className="md:w-180">
           <p className="mt-4 pl-1.75 text-muted-foreground lg:mt-5 lg:text-[1.3125rem]">
             {free ? "All three languages are free for this sample." : `Replay this line from its start at ${scene.from}.`}
           </p>
-          <ul className="mt-8 grid gap-3.25 pb-10 lg:gap-4.75">
+          <ul className="stagger mt-8 grid gap-3.25 pb-10 lg:gap-4.75">
             {languages.map(({ code, name }) => (
               <PanelRow
                 key={code}
@@ -137,14 +139,14 @@ export function PlayerPanels(props: PlayerPanelsProps) {
       );
 
     case "cast":
-      return <CastLibrary met={book.met} speaking={scene.lines.map((line) => line.speaker)} onClose={close} />;
+      return <CastLibrary open={open} met={book.met} speaking={scene.lines.map((line) => line.speaker)} onClose={close} />;
 
     case "go-to-page":
-      return <GoToPage book={book} scene={scene} onClose={close} />;
+      return <GoToPage open={open} book={book} scene={scene} onClose={close} />;
 
     case "switch-language":
       return (
-        <Panel title={`Switch to ${next.english}?`} onClose={close}>
+        <Panel open={open} title={`Switch to ${next.english}?`} onClose={close}>
           <PanelMessage action={`Switch to ${next.english}`} onAction={props.onSwitch} other={`Keep ${current.english}`} onOther={close}>
             We’ll use your Sarvam credits to prepare the same passage in {next.english}. Your place stays marked.
           </PanelMessage>
@@ -153,7 +155,7 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "translation-failed":
       return (
-        <Panel title={`${next.english} isn’t ready`} onClose={close}>
+        <Panel open={open} title={`${next.english} isn’t ready`} onClose={close}>
           <PanelMessage action={`Continue in ${current.english}`} onAction={close} other={`Retry ${next.english}`} onOther={props.onSwitch}>
             The translation failed. The {current.english} audio is still ready at the same line.
           </PanelMessage>
@@ -162,8 +164,8 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "skip":
       return (
-        <Panel title={`Skip to ${skipTo}?`} onClose={close}>
-          <PanelMessage action="Prepare from here" onAction={() => open("buffering")} other={`Stay at ${scene.at}`} onOther={close}>
+        <Panel open={open} title={`Skip to ${skipTo}?`} onClose={close}>
+          <PanelMessage action="Prepare from here" onAction={() => show("buffering")} other={`Stay at ${scene.at}`} onOther={close}>
             This part isn’t ready yet. We’ll use your Sarvam credits to prepare about three minutes from here.
           </PanelMessage>
         </Panel>
@@ -171,8 +173,8 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "two-voices":
       return (
-        <Panel title="Two voices paused" onClose={close}>
-          <PanelMessage action="Replay both voices" onAction={props.onReplay} other="Ask the narrator" onOther={() => open("ask")}>
+        <Panel open={open} title="Two voices paused" onClose={close}>
+          <PanelMessage action="Replay both voices" onAction={props.onReplay} other="Ask the narrator" onOther={() => show("ask")}>
             {scene.lines.map((line) => cast[line.speaker].name).join(" and ")} spoke together. Replay both voices from{" "}
             {scene.from} so you hear the full exchange.
           </PanelMessage>
@@ -181,8 +183,8 @@ export function PlayerPanels(props: PlayerPanelsProps) {
 
     case "chapter-end":
       return (
-        <Panel title="Chapter 12 complete" onClose={close}>
-          <PanelMessage action="Play chapter 13 now" onAction={() => open("finished")} other="Stop here" onOther={() => open("save")}>
+        <Panel open={open} title="Chapter 12 complete" onClose={close}>
+          <PanelMessage action="Play chapter 13 now" onAction={() => show("finished")} other="Stop here" onOther={() => show("save")}>
             Chapter 13 starts in 5 seconds. We’ll keep preparing the next few minutes as you listen.
           </PanelMessage>
         </Panel>
@@ -193,13 +195,13 @@ export function PlayerPanels(props: PlayerPanelsProps) {
   }
 }
 
-function CastLibrary({ met, speaking, onClose }: { met: CastId[]; speaking: CastId[]; onClose: () => void }) {
+function CastLibrary({ open, met, speaking, onClose }: { open: boolean; met: CastId[]; speaking: CastId[]; onClose: () => void }) {
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<CastId>();
   const found = met.filter((id) => cast[id].name.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
-    <Panel title="Cast library" shape="drawer" onClose={onClose}>
+    <Panel open={open} title="Cast library" shape="drawer" onClose={onClose}>
       <p className="mt-2 pl-1.75 text-muted-foreground lg:mt-4 lg:text-[1.1875rem]">{plural(met.length)} so far</p>
       <div className="relative mt-5 lg:mt-7">
         <SearchIcon className="pointer-events-none absolute inset-y-0 left-4 my-auto size-4.75 text-muted-foreground" />
@@ -212,13 +214,13 @@ function CastLibrary({ met, speaking, onClose }: { met: CastId[]; speaking: Cast
           className="h-13.5 rounded-[1.0625rem] border-transparent bg-secondary pl-12 md:text-base lg:text-[1.1875rem]"
         />
       </div>
-      <ul className="-mx-3 mt-6 grid gap-x-3 gap-y-2.5 pb-4 md:grid-cols-2">
+      <ul className="stagger -mx-3 mt-6 grid gap-x-3 gap-y-2.5 pb-4 md:grid-cols-2">
         {found.map((id) => {
           const { name, role, kind, color } = cast[id];
           const active = preview ? preview === id : speaking.includes(id);
           const Icon = active ? AudioLinesIcon : PlayIcon;
           return (
-            <li key={id} className={cn("flex items-center gap-4 rounded-[1.0625rem] p-2.5 pl-3", active && "bg-[#ffe9df]")}>
+            <li key={id} className={cn("flex items-center gap-4 rounded-[1.0625rem] p-2.5 pl-3 transition-colors duration-300", active && "bg-[#ffe9df]")}>
               <Portrait kind={kind} color={color} className="size-12.5" />
               <div className="min-w-0 grow">
                 <p className="text-lg font-bold lg:text-[1.1875rem]">{id === "stranger" ? "The stranger" : name}</p>
@@ -242,11 +244,11 @@ function CastLibrary({ met, speaking, onClose }: { met: CastId[]; speaking: Cast
   );
 }
 
-function GoToPage({ book, scene, onClose }: { book: Book; scene: Scene; onClose: () => void }) {
+function GoToPage({ open, book, scene, onClose }: { open: boolean; book: Book; scene: Scene; onClose: () => void }) {
   const [, now = "1", total = "1"] = scene.place.match(/(\d+) of (\d+)/) ?? [];
   const [page, setPage] = useState(now);
   return (
-    <Panel title="Go to page" onClose={onClose}>
+    <Panel open={open} title="Go to page" onClose={onClose}>
       <PanelMessage action="Go to page" onAction={onClose} other={`Stay on page ${now}`} onOther={onClose}>
         <p className="font-story text-xl leading-[1.29] font-medium lg:text-[1.875rem]">{book.title}</p>
         <div className="relative mt-7 w-[min(38rem,80vw)] lg:mt-16">

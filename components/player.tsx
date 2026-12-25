@@ -54,9 +54,19 @@ export type PlayerView =
   | "no-credits"
   | "offline";
 
+const panelViews = new Set<PlayerView>([
+  "menu", "speed", "chapters", "cast", "language", "go-to-page", "switch-language",
+  "translation-failed", "skip", "two-voices", "chapter-end",
+]);
+
 const READY_AHEAD = 15.5;
 
+/** Starts fresh on every visit, but keeps its place when you come back with the browser's back button. */
 export function Player({ slug }: { slug: string }) {
+  return <PlayerScreen key={useRouter().bfcacheId} slug={slug} />;
+}
+
+function PlayerScreen({ slug }: { slug: string }) {
   const book = books[slug];
   const free = slug === "the-last-train";
   const router = useRouter();
@@ -73,6 +83,11 @@ export function Player({ slug }: { slug: string }) {
   const [askStep] = useState<AskStep>(askSteps.includes(requestedStep) ? requestedStep : free ? "listening" : "permission");
 
   const scene = book.scenes[index];
+  // The last panel stays in place while it slides away.
+  const panelOpen = panelViews.has(view);
+  const [panel, setPanel] = useState(view);
+  if (panelOpen && panel !== view) setPanel(view);
+
   const waiting = view === "preparing" || view === "buffering";
 
   const open = (next: PlayerView) => {
@@ -144,7 +159,8 @@ export function Player({ slug }: { slug: string }) {
 
   const panels = (
     <PlayerPanels
-      view={view}
+      view={panel}
+      open={panelOpen}
       book={book}
       scene={scene}
       free={free}
@@ -152,7 +168,7 @@ export function Player({ slug }: { slug: string }) {
       speed={speed}
       nextLanguage={nextLanguage}
       skipTo={skipTo}
-      open={open}
+      show={open}
       close={close}
       onSpeed={(choice) => {
         setSpeed(choice);
@@ -178,8 +194,8 @@ export function Player({ slug }: { slug: string }) {
       return (
         <Screen closeHref={free ? "/" : "/books"}>
           <div className="my-auto flex w-full flex-col items-center py-6">
-            <SparklesIcon className="size-7.5 text-primary" />
-            <GroupPhoto members={book.ending.onStage} className="mt-5" />
+            <SparklesIcon className="size-7.5 animate-pop text-primary [animation-delay:900ms]" />
+            <GroupPhoto members={book.ending.onStage} bow className="mt-5" />
             <ScreenTitle className="mt-9 lg:mt-10.5">The end</ScreenTitle>
             <p className="mt-6 text-[1.3125rem] font-bold lg:mt-8 lg:text-[1.75rem]">{book.shortTitle ?? book.title}</p>
             <Meta className="mt-1.5 lg:text-xl">{book.ending.detail}</Meta>
@@ -300,12 +316,12 @@ export function Player({ slug }: { slug: string }) {
         <p role="status" className="mt-2 h-6 text-lg font-bold text-leaf">
           {!playing && !waiting && view === "stage" ? "Paused" : ""}
         </p>
-        <div className={cn("flex w-full grow flex-col items-center gap-10", scene.bookFirst && "flex-col-reverse justify-end")}>
+        <div className={cn("flex w-full grow flex-col items-center gap-10 lg:gap-4", scene.bookFirst && "flex-col-reverse justify-end")}>
           <div className={cn("flex w-full justify-center px-3.5 pt-4 lg:pt-7.5", scene.onStage.length > 6 && "pt-0 lg:-mt-6 lg:pt-0")}>
-            <SpokenLines lines={scene.lines} language={language} />
+            <SpokenLines key={`${scene.at}-${language}`} lines={scene.lines} language={language} />
           </div>
           <div className={cn("flex w-full justify-center", !scene.bookFirst && "mt-auto")}>
-            <Stage scene={scene} />
+            <Stage key={scene.onStage.length > 6 ? "crowd" : "shelf"} scene={scene} speaking={playing} />
           </div>
         </div>
 
@@ -340,7 +356,9 @@ export function Player({ slug }: { slug: string }) {
                     <SkipBackIcon className="size-6.5" />
                   </Button>
                   <Button variant="ink" size="icon-lg" className="size-18 rounded-full" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay}>
-                    {playing ? <PauseIcon className="size-6.5" /> : <PlayIcon className="size-6.5" />}
+                    <span key={String(playing)} className="animate-pop">
+                      {playing ? <PauseIcon className="size-6.5" /> : <PlayIcon className="size-6.5" />}
+                    </span>
                   </Button>
                   <Button variant="ghost" size="icon-lg" className="size-12 rounded-full" aria-label="Next line" onClick={() => step(1)}>
                     <SkipForwardIcon className="size-6.5" />
@@ -422,11 +440,11 @@ function Timeline({ book, scene, onSeek }: { book: Book; scene: Scene; onSeek: (
           .map(({ color, start, width }) => (
             <span
               key={start}
-              className="absolute inset-y-0 rounded-full border-r-2 border-background"
+              className="absolute inset-y-0 rounded-full border-r-2 border-background transition-[width] duration-500 ease-glide"
               style={{ left: `${start}%`, width: `${width}%`, backgroundColor: color }}
             />
           ))}
-        {readyTo && <span className="absolute inset-y-0 rounded-r-full bg-leaf-line" style={{ left: `${heard}%`, width: `${ready}%` }} />}
+        {readyTo && <span className="absolute inset-y-0 rounded-r-full bg-leaf-line transition-[left,width] duration-500 ease-glide" style={{ left: `${heard}%`, width: `${ready}%` }} />}
         <input
           type="range"
           min={0}
@@ -438,7 +456,7 @@ function Timeline({ book, scene, onSeek }: { book: Book; scene: Scene; onSeek: (
           className="peer absolute inset-x-0 -inset-y-4 w-full cursor-pointer opacity-0"
         />
         <span
-          className="pointer-events-none absolute top-1/2 size-4 -translate-1/2 rounded-full bg-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring"
+          className="pointer-events-none absolute top-1/2 size-4 -translate-1/2 rounded-full bg-foreground transition-[left,scale] duration-500 ease-glide peer-hover:scale-125 peer-focus-visible:ring-3 peer-focus-visible:ring-ring"
           style={{ left: `clamp(0.5rem, ${heard}%, calc(100% - 0.5rem))` }}
         />
       </div>
@@ -465,7 +483,7 @@ function ReadAlong({ book, index, onClose, onReplay }: { book: Book; index: numb
         </Button>
       </PlayerHeader>
       <main className="mx-auto flex min-h-0 w-full max-w-262.5 grow flex-col px-6.5 pb-5">
-        <ol className="flex grow flex-col gap-9 overflow-y-auto pt-7 pb-6 lg:gap-11 lg:pt-14" tabIndex={0} aria-label="What you’ve heard">
+        <ol className="stagger flex grow flex-col gap-9 overflow-y-auto pt-7 pb-6 lg:gap-11 lg:pt-14" tabIndex={0} aria-label="What you’ve heard">
           {heard.flatMap(({ at, from, lines }, sceneIndex) =>
             lines.map(({ speaker, text }, lineIndex) => {
               const now = sceneIndex === heard.length - 1 && lineIndex === lines.length - 1;

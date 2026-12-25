@@ -36,9 +36,9 @@ const variants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
-        pill: "h-14 gap-3 rounded-full px-8 text-lg font-bold lg:h-16.5 lg:px-10 lg:text-[1.3125rem]",
+        pill: "h-14 gap-3 duration-200 active:scale-[0.97] rounded-full px-8 text-lg font-bold lg:h-16.5 lg:px-10 lg:text-[1.3125rem]",
         "pill-sm":
-          "h-11.5 gap-2.5 rounded-full px-5 text-base font-bold lg:h-13.5 lg:px-8 lg:text-[1.1875rem] [&_svg:not([class*='size-'])]:size-5",
+          "h-11.5 gap-2.5 duration-200 active:scale-[0.97] rounded-full px-5 text-base font-bold lg:h-13.5 lg:px-8 lg:text-[1.1875rem] [&_svg:not([class*='size-'])]:size-5",
         text: "h-11 gap-2 rounded-md px-3 text-base font-bold lg:text-[1.1875rem]",
       },
     },

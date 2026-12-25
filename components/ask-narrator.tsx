@@ -70,7 +70,7 @@ export function AskNarrator({ book, scene, language, firstStep, onBack, onMenu }
             {WAVE.map((height, index) => (
               <span
                 key={index}
-                className="w-1.5 rounded-full bg-leaf motion-safe:animate-wave"
+                className="w-1.5 rounded-full bg-leaf animate-wave"
                 style={{ height: `${height / 16}rem`, animationDelay: `${index * -130}ms` }}
               />
             ))}
@@ -127,7 +127,7 @@ export function AskNarrator({ book, scene, language, firstStep, onBack, onMenu }
           <p className="font-story text-2xl font-medium lg:text-[2.0625rem]">{asked}</p>
           <div className="mt-11 flex gap-2.5" aria-hidden>
             {["bg-leaf", "bg-poppy", "bg-[#ffc84a]"].map((color, index) => (
-              <span key={color} className={`size-2.5 rounded-full motion-safe:animate-wave ${color}`} style={{ animationDelay: `${index * -300}ms` }} />
+              <span key={color} className={`size-2.5 rounded-full animate-wave ${color}`} style={{ animationDelay: `${index * -300}ms` }} />
             ))}
           </div>
         </>
@@ -216,6 +216,7 @@ export function AskNarrator({ book, scene, language, firstStep, onBack, onMenu }
 
   return (
     <Screen
+      key={step}
       title={book.shortTitle ?? book.title}
       onBack={onBack}
       corner={

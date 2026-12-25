@@ -6,42 +6,76 @@ type SpineProps = {
   color: string;
   /** Width and height in pixels on the 1920-pixel design. */
   size: [width: number, height: number];
+  /** Milliseconds before its animation starts. */
+  delay?: number;
   className?: string;
 };
 
 const DARK_COVERS = new Set(["#234bcc", "#1e4d3b", "#1b1b22", "#f4502a"]);
 
 /** One closed book standing on the shelf. */
-export function Spine({ title, color, size: [width, height], className }: SpineProps) {
+export function Spine({ title, color, size: [width, height], delay = 0, className }: SpineProps) {
   const ink = DARK_COVERS.has(color) ? "#fff" : "#1b1b22";
   const fontSize = title ? Math.min(width * 0.47, (height - 60) / (title.length * 0.52)) : 23;
   return (
     <span
-      className={cn("relative block shrink-0 overflow-hidden rounded-[0.4375em]", className)}
-      style={{ width: `${width / 16}em`, height: `${height / 16}em`, backgroundColor: color, color: ink }}
+      className={cn("group/spine block shrink-0", className)}
+      style={{ width: `${width / 16}em`, height: `${height / 16}em`, animationDelay: `${delay}ms` }}
       aria-hidden
     >
-      <span className="absolute inset-y-0 left-[0.25em] w-[0.25em] bg-white/22" />
-      <span className="absolute inset-y-0 right-0 w-[0.5em] bg-black/8" />
-      <span className="absolute inset-x-0 top-[0.8125em] h-[0.5em] border-y-[0.125em] border-current" />
-      <span className="absolute inset-x-0 bottom-[1em] h-[0.125em] bg-current" />
-      <span className="absolute inset-0 grid place-items-center">
-        {title ? (
-          <span
-            className="font-story leading-none font-bold tracking-[-0.045em] whitespace-nowrap [writing-mode:vertical-rl]"
-            style={{ fontSize: `${fontSize / 16}em` }}
-          >
-            {title}
-          </span>
-        ) : (
-          <svg viewBox="0 0 16 82" className="h-[5.125em]" fill="currentColor">
-            {[8, 41, 74].map((y) => (
-              <path key={y} d={`M8 ${y - 8}q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8z`} />
-            ))}
-          </svg>
-        )}
+      <span
+        className="relative block size-full overflow-hidden rounded-[0.4375em] transition-transform duration-300 ease-spring group-hover/spine:-translate-y-[0.7em]"
+        style={{ backgroundColor: color, color: ink }}
+      >
+        <span className="absolute inset-y-0 left-[0.25em] w-[0.25em] bg-white/22" />
+        <span className="absolute inset-y-0 right-0 w-[0.5em] bg-black/8" />
+        <span className="absolute inset-x-0 top-[0.8125em] h-[0.5em] border-y-[0.125em] border-current" />
+        <span className="absolute inset-x-0 bottom-[1em] h-[0.125em] bg-current" />
+        <span className="absolute inset-0 grid place-items-center">
+          {title ? (
+            <span
+              className="font-story leading-none font-bold tracking-[-0.045em] whitespace-nowrap [writing-mode:vertical-rl]"
+              style={{ fontSize: `${fontSize / 16}em` }}
+            >
+              {title}
+            </span>
+          ) : (
+            <svg viewBox="0 0 16 82" className="h-[5.125em]" fill="currentColor">
+              {[8, 41, 74].map((y) => (
+                <path key={y} d={`M8 ${y - 8}q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8z`} />
+              ))}
+            </svg>
+          )}
+        </span>
       </span>
     </span>
+  );
+}
+
+export type Book = Omit<SpineProps, "delay">;
+
+type SpinesProps = {
+  books: Book[];
+  className?: string;
+  bookClassName?: string;
+  /** Milliseconds between neighbours. Books nearest the middle of the page go first. */
+  step?: number;
+  /** Which end of the row is nearest the middle. */
+  middle?: "left" | "right";
+};
+
+export function Spines({ books, className, bookClassName, step = 0, middle = "left" }: SpinesProps) {
+  return (
+    <div className={cn("flex min-w-0 items-end", className)}>
+      {books.map((book, index) => (
+        <Spine
+          key={index}
+          {...book}
+          delay={step * (middle === "left" ? index : books.length - 1 - index)}
+          className={cn(bookClassName, book.className)}
+        />
+      ))}
+    </div>
   );
 }
 

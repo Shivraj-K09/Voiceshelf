@@ -7,7 +7,7 @@ import {
   AccordionTrigger as AccordionTriggerPrimitive,
 } from "@ui-sdk/react/accordion"
 import { cn } from "cn"
-import { MinusIcon, PlusIcon } from "lucide-react"
+import { MinusIcon } from "lucide-react"
 
 function Accordion({
   className,
@@ -52,8 +52,10 @@ function AccordionTrigger({
         {...props}
       >
         {children}
-        <PlusIcon data-slot="accordion-trigger-icon" className="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden" />
-        <MinusIcon data-slot="accordion-trigger-icon" className="pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline" />
+        <span data-slot="accordion-trigger-icon" className="pointer-events-none relative shrink-0" aria-hidden>
+          <MinusIcon className="absolute inset-0 size-full" />
+          <MinusIcon className="absolute inset-0 size-full rotate-90 transition-transform duration-300 ease-glide group-aria-expanded/accordion-trigger:rotate-0" />
+        </span>
       </AccordionTriggerPrimitive>
     </AccordionHeaderPrimitive>
   )
@@ -68,7 +70,7 @@ function AccordionContent({
 }) {
   return (
     <AccordionPanelPrimitive
-      className="overflow-hidden text-sm data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="overflow-hidden text-sm duration-300 ease-glide data-open:animate-accordion-down data-closed:animate-accordion-up data-closed:fill-mode-forwards"
       {...props}
     >
       <div

@@ -41,7 +41,7 @@ export function Screen({ title, corner, closeHref = "/", onBack, className, chil
           )}
         </div>
       </header>
-      <main className={cn("mx-auto flex w-full max-w-440 grow flex-col items-center px-6.5 pb-16 text-center lg:pb-22", className)}>
+      <main className={cn("stagger mx-auto flex w-full max-w-440 grow flex-col items-center px-6.5 pb-16 text-center lg:pb-22", className)}>
         {children}
       </main>
     </div>
@@ -123,7 +123,7 @@ type NoticeProps = {
 /** Centred message: picture, title, one sentence, what to do next. */
 export function Notice({ icon: Icon, tone = "alert", art, title, children, actions, form, className }: NoticeProps) {
   return (
-    <div className={cn("my-auto flex w-full flex-col items-center py-10", className)}>
+    <div className={cn("stagger my-auto flex w-full flex-col items-center py-10", className)}>
       {Icon ? (
         <span
           className={cn(
@@ -147,22 +147,33 @@ export function Notice({ icon: Icon, tone = "alert", art, title, children, actio
 type ShelfProps = {
   members: CastId[];
   mood?: Mood;
-  /** Height of the tallest book, as a CSS length. */
+  /** Everyone bows once they are on the shelf, for the end of a story. */
+  bow?: boolean;
+  /** Text size sets the height of the tallest book. */
   className?: string;
 };
 
 /** A few characters standing close together, for title and ending screens. */
-export function GroupPhoto({ members, mood = "talking", className }: ShelfProps) {
+export function GroupPhoto({ members, mood = "talking", bow, className }: ShelfProps) {
   const heights = { ribbon: 1, moustache: 0.85, hat: 0.96, cap: 0.7, spectacles: 0.72, plain: 0.7 };
   return (
     <div className={cn("flex w-81.5 flex-col text-[8.1875rem] lg:w-142.5 lg:text-[15.625rem]", className)}>
-      <div className={cn("flex items-end justify-center", members.length > 3 ? "-space-x-[0.02em]" : "gap-[0.07em]")}>
-        {members.map((id) => {
+      <div className={cn("flex items-end justify-center [clip-path:inset(-4rem_-4rem_0)]", members.length > 3 ? "-space-x-[0.02em]" : "gap-[0.07em]")}>
+        {members.map((id, index) => {
           const { kind, color } = cast[id];
           const height = members.length === 1 ? 1.14 : heights[kind];
           return (
-            <span key={id} className="block" style={{ height: `${height}em` }}>
-              <Character kind={kind} color={color} mood={mood} className="h-full" />
+            <span
+              key={id}
+              className="block origin-bottom animate-shelve"
+              style={{ height: `${height}em`, animationDelay: `${200 + index * 110}ms` }}
+            >
+              <Character
+                kind={kind}
+                color={color}
+                mood={mood}
+                className={cn("h-full origin-bottom", bow && "animate-bow [animation-delay:1.3s]")}
+              />
             </span>
           );
         })}
@@ -172,11 +183,27 @@ export function GroupPhoto({ members, mood = "talking", className }: ShelfProps)
   );
 }
 
+/** The dark pill that slides to the chosen option. Put it first inside a `relative isolate` three-column grid. */
+export function SlidingPill({ index, gap }: { index: number; gap: string }) {
+  return (
+    <span
+      aria-hidden
+      className="absolute inset-y-0 left-0 -z-1 rounded-full bg-foreground transition-[translate] duration-400 ease-glide"
+      style={{ width: `calc((100% - 2 * ${gap}) / 3)`, translate: `calc(${index} * (100% + ${gap}))` }}
+    />
+  );
+}
+
+/** The light shape under each option. It sits below the sliding pill. */
+export const pillOption =
+  "relative rounded-full transition-colors duration-300 before:absolute before:inset-0 before:-z-2 before:rounded-full before:bg-secondary before:transition-colors";
+
 type LanguageChoiceProps = { value: Language; onChange: (language: Language) => void };
 
 export function LanguageChoice({ value, onChange }: LanguageChoiceProps) {
   return (
-    <div role="group" aria-label="Listen in" className="grid grid-cols-3 gap-2.25">
+    <div role="group" aria-label="Listen in" className="relative isolate grid grid-cols-3 gap-2.25">
+      <SlidingPill index={languages.findIndex(({ code }) => code === value)} gap="0.5625rem" />
       {languages.map(({ code, name }) => (
         <button
           key={code}
@@ -185,8 +212,9 @@ export function LanguageChoice({ value, onChange }: LanguageChoiceProps) {
           aria-pressed={code === value}
           onClick={() => onChange(code)}
           className={cn(
-            "h-12 rounded-full font-semibold transition-colors lg:h-14 lg:text-[1.1875rem]",
-            code === value ? "bg-foreground text-background" : "bg-secondary hover:bg-[#e6e0d2]",
+            pillOption,
+            "h-12 font-semibold lg:h-14 lg:text-[1.1875rem]",
+            code === value ? "text-background" : "hover:before:bg-[#e6e0d2]",
           )}
         >
           {name}

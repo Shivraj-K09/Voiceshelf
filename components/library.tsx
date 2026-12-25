@@ -47,19 +47,20 @@ const savedBooks: SavedBook[] = [
 
 /** Books kept on this device. */
 export function Library() {
+  return <LibraryScreen key={useRouter().bfcacheId} />;
+}
+
+function LibraryScreen() {
   const router = useRouter();
   const address = useSearchParams();
   const [books, setBooks] = useState(address.has("empty") ? [] : savedBooks);
   const [selected, setSelected] = useState<SavedBook>();
-  const [removing, setRemoving] = useState(false);
+  const [panel, setPanel] = useState<"options" | "remove">();
   const [resuming, setResuming] = useState(address.has("resume"));
   const [key, setKey] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
 
-  const close = () => {
-    setSelected(undefined);
-    setRemoving(false);
-  };
+  const close = () => setPanel(undefined);
 
   if (resuming) {
     const [book] = savedBooks;
@@ -114,7 +115,7 @@ export function Library() {
       <div className="mt-11.5 w-full max-w-177.5 text-left lg:mt-21">
         <ScreenTitle className="text-[2.4375rem]">My books</ScreenTitle>
         <p className="mt-4.5 text-[1.0625rem] text-muted-foreground lg:mt-5 lg:text-[1.3125rem]">Saved on this device</p>
-        <ul className="mt-11 lg:mt-16">
+        <ul className="stagger mt-11 lg:mt-16">
           {books.map((book) => (
             <li key={book.title} className="mt-4.5 flex items-center gap-4 border-b pb-4 lg:mt-5 lg:gap-6.5">
               {book.cover}
@@ -129,7 +130,11 @@ export function Library() {
                   {book.action}
                 </button>
               </div>
-              <Button variant="ghost" size="icon-lg" className="size-11 rounded-full" aria-label={`Options for ${book.title}`} onClick={() => setSelected(book)}>
+              <Button variant="ghost" size="icon-lg" className="size-11 rounded-full" aria-label={`Options for ${book.title}`} onClick={() => {
+                  setSelected(book);
+                  setPanel("options");
+                }}
+              >
                 <EllipsisIcon className="size-6" />
               </Button>
             </li>
@@ -140,17 +145,17 @@ export function Library() {
         </MainAction>
       </div>
 
-      {selected && !removing && (
-        <Panel title={selected.title} onClose={close}>
+      {selected && (
+        <Panel open={panel === "options"} title={selected.title} onClose={close}>
           <PanelList>
             <PanelRow icon={PlayIcon} label={selected.action} onClick={() => router.push(selected.href)} />
             <PanelRow icon={ListIcon} label="Chapters" onClick={() => router.push("/listen/night-signal?at=9:18&view=chapters")} />
-            <PanelRow icon={Trash2Icon} label="Remove from device" onClick={() => setRemoving(true)} />
+            <PanelRow icon={Trash2Icon} label="Remove from device" onClick={() => setPanel("remove")} />
           </PanelList>
         </Panel>
       )}
-      {selected && removing && (
-        <Panel title="Remove book?" onClose={close}>
+      {selected && (
+        <Panel open={panel === "remove"} title="Remove book?" onClose={close}>
           <PanelMessage
             action={`Remove ${selected.title}`}
             onAction={() => {

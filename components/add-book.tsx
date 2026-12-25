@@ -17,8 +17,12 @@ const ACCEPTED = [".pdf", ".epub", ".docx", ".txt"];
 const KEY_PAGE = "https://indus.sarvam.ai";
 const stages = ["Read the opening pages", "Identify the speakers", "Create the first lines of audio"];
 
-/** From choosing a file to pressing play. */
+/** From choosing a file to pressing play. Starts over on every visit. */
 export function AddBook() {
+  return <AddBookSteps key={useRouter().bfcacheId} />;
+}
+
+function AddBookSteps() {
   const router = useRouter();
   const [step, setStep] = useState<Step>((useSearchParams().get("step") as Step) ?? "file");
   const [file, setFile] = useState("Night Signal.pdf");
@@ -72,7 +76,7 @@ export function AddBook() {
   switch (step) {
     case "file":
       return (
-        <Screen>
+        <Screen key={step}>
           <ScreenTitle className="mt-18 text-[2.625rem] lg:mt-29 lg:text-[4.25rem]">Add your book</ScreenTitle>
           <Lead className="mt-6 lg:mt-10">Choose a file to turn into a full-cast audiobook.</Lead>
           <div
@@ -105,7 +109,7 @@ export function AddBook() {
 
     case "cover":
       return (
-        <Screen>
+        <Screen key={step}>
           <Notice
             art={<Jacket label="Scan" title={title.slice(0, 14)} color="#1e4d3b" className="h-48 lg:h-68.25" />}
             title="A cover for your scan"
@@ -141,7 +145,7 @@ export function AddBook() {
 
     case "details":
       return (
-        <Screen>
+        <Screen key={step}>
           <form
             className="mt-14 w-full max-w-149 text-left lg:mt-22"
             onSubmit={(event) => {
@@ -181,7 +185,7 @@ export function AddBook() {
 
     case "preparing":
       return (
-        <Screen>
+        <Screen key={step}>
           <Jacket label="Night" title="Signal" className="mt-12 h-36.5 lg:mt-14 lg:h-51.75" />
           <ScreenTitle className="mt-8 lg:mt-10">Preparing voices</ScreenTitle>
           <p className="mt-5 text-[1.0625rem] text-muted-foreground lg:text-[1.3125rem]">{file}</p>
@@ -208,7 +212,7 @@ export function AddBook() {
 
     case "ready":
       return (
-        <Screen title={file.replace(/\.\w+$/, "")} onBack={() => setStep("details")}>
+        <Screen key={step} title={file.replace(/\.\w+$/, "")} onBack={() => setStep("details")}>
           <ScreenTitle className="mt-14 lg:mt-17 lg:text-[4.25rem]">Here’s your narrator</ScreenTitle>
           <Lead className="mt-7 lg:mt-10 lg:max-w-none lg:text-[1.5625rem]">New characters join the shelf as you meet them in the story.</Lead>
           <GroupPhoto members={["narrator"]} mood="idle" className="mt-16 w-66.5 text-[13rem] lg:mt-17 lg:w-180 lg:text-[20.7rem]" />
@@ -224,7 +228,7 @@ export function AddBook() {
 
     case "unreadable":
       return (
-        <Screen>
+        <Screen key={step}>
           <Notice
             icon={FileTextIcon}
             title={file.toLowerCase().endsWith(".pdf") ? "Can’t read this PDF" : "Can’t read this file"}
@@ -242,7 +246,7 @@ export function AddBook() {
 
     case "wrong-key":
       return (
-        <Screen>
+        <Screen key={step}>
           <Notice
             icon={KeyRoundIcon}
             title="Check your API key"

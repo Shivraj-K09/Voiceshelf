@@ -26,7 +26,7 @@ function SpeakerName({ line, className }: { line: Line; className?: string }) {
 export function SpokenLines({ lines, language }: { lines: Line[]; language: Language }) {
   if (lines.length > 1) {
     return (
-      <div className="w-full max-w-263.5 divide-y text-left">
+      <div className="stagger w-full max-w-263.5 divide-y text-left">
         {lines.map((line) => {
           const translated = translate(line, language);
           return (
@@ -53,7 +53,7 @@ export function SpokenLines({ lines, language }: { lines: Line[]; language: Lang
   const [line] = lines;
   const translated = translate(line, language);
   return (
-    <div className="flex w-full max-w-376 flex-col items-center text-center">
+    <div className="stagger flex w-full max-w-376 flex-col items-center text-center">
       <SpeakerName line={line} className="text-lg lg:text-[1.5625rem]" />
       <p
         lang={translated ? language : undefined}
@@ -76,7 +76,10 @@ export function SpokenLines({ lines, language }: { lines: Line[]; language: Lang
 
 function SpeakingMark({ color }: { color: string }) {
   return (
-    <svg viewBox="-2 0 46 32" className="mb-[0.1em] w-[0.17em] motion-safe:animate-burst" aria-hidden>
+    <svg
+      viewBox="-2 0 46 32"
+      className="mb-[0.1em] w-[0.17em] transition-opacity duration-300 group-data-[speaking=false]/voice:opacity-0 group-data-[speaking=true]/voice:animate-burst"
+      aria-hidden>
       <path d="M7 26L1 12M21 18V2M35 26l6-14" fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" />
     </svg>
   );
@@ -86,9 +89,9 @@ function SpeakingMark({ color }: { color: string }) {
  * The shelf with everyone in the scene. Places never change while people talk: only the speaker grows.
  * One em is the height of the person speaking.
  */
-export function Stage({ scene }: { scene: Scene }) {
+export function Stage({ scene, speaking }: { scene: Scene; speaking: boolean }) {
   const { onStage, lines } = scene;
-  const speaking = new Set<CastId>(lines.filter((line) => !line.interrupted).map((line) => line.speaker));
+  const voices = new Set<CastId>(lines.filter((line) => !line.interrupted).map((line) => line.speaker));
   const crowd = onStage.length > 6;
   const alone = onStage.length === 1 && onStage[0] === "narrator";
   const perRow = crowd ? 10 : onStage.length;
@@ -114,19 +117,25 @@ export function Stage({ scene }: { scene: Scene }) {
             } as CSSProperties
           }
         >
-          {row.map((id) => {
+          {row.map((id, index) => {
             const { name, kind, color, ink, tint } = cast[id];
-            const talking = speaking.has(id);
+            const talking = voices.has(id);
             const height = talking || alone ? 1 : drawings[kind].idle * (crowd ? 1.05 : 1);
             return (
               <li
                 key={id}
-                className={cn("group/spot relative flex flex-col items-center justify-end", crowd && talking && "rounded-xl pt-2 lg:rounded-4xl lg:pt-3")}
+                data-speaking={talking && speaking}
+                className={cn("group/spot group/voice relative flex flex-col items-center justify-end", crowd && talking && "rounded-xl pt-2 lg:rounded-4xl lg:pt-3")}
                 style={crowd && talking ? { backgroundColor: tint } : undefined}
               >
                 {talking && !alone && !crowd && <SpeakingMark color={ink} />}
-                <span className="block transition-[height] duration-300" style={{ height: `${height}em` }}>
-                  <Character kind={kind} color={color} mood={talking ? "talking" : "idle"} className="h-full" />
+                <span
+                  className="block transition-[height] duration-500 ease-spring [clip-path:inset(-2rem_-2rem_0)]"
+                  style={{ height: `${height}em` }}
+                >
+                  <span className="block h-full animate-shelve" style={{ animationDelay: `${index * 60}ms` }}>
+                    <Character kind={kind} color={color} mood={talking ? "talking" : "idle"} className="h-full" />
+                  </span>
                 </span>
                 <span className="relative z-10 -mx-px h-1.75 w-[calc(100%+2px)] bg-foreground group-first/spot:rounded-l-full group-last/spot:rounded-r-full lg:h-2.75" />
                 {alone ? (
@@ -134,7 +143,7 @@ export function Stage({ scene }: { scene: Scene }) {
                 ) : (
                   <span
                     className={cn(
-                      "my-1 max-w-full truncate rounded-full px-2 py-1 lg:my-1.5 lg:px-7 lg:py-1.5",
+                      "my-1 max-w-full truncate rounded-full px-2 py-1 transition-colors duration-300 lg:my-1.5 lg:px-7 lg:py-1.5",
                       crowd ? "text-[0.8125rem] lg:px-2 lg:text-lg" : "text-[0.8125rem] md:text-lg lg:text-xl",
                       talking ? "font-extrabold" : "font-semibold text-muted-foreground",
                     )}

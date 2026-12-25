@@ -39,7 +39,7 @@ export const viewport: Viewport = { themeColor: "#fffcf5" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${fonts.map((font) => font.variable).join(" ")} antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${fonts.map((font) => font.variable).join(" ")} antialiased`}>
       {/* Browser extensions add classes to body before React loads. */}
       <body suppressHydrationWarning>{children}</body>
     </html>

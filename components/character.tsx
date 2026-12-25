@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "cn";
 
 export type CharacterKind = "spectacles" | "ribbon" | "cap" | "moustache" | "hat" | "plain";
-export type Mood = "idle" | "talking" | "asleep";
+/** "peeking" keeps one eye closed. "startled" is the moment of waking up. */
+export type Mood = "idle" | "talking" | "asleep" | "peeking" | "startled";
 
 type Drawing = {
   width: number;
@@ -38,13 +39,20 @@ function Cover({ width, color, top = 0 }: { width: number; color: string; top?: 
   );
 }
 
+/** `look` is where the eye rests, -1 to 1. --look-x and --look-y on the character move it. */
 function Eye({ x, y, r, pupil, look = 0 }: { x: number; y: number; r: number; pupil: number; look?: number }) {
+  const reach = r - pupil - 0.4;
   return (
-    <>
+    <g className="origin-center animate-blink [animation-delay:var(--blink)] [transform-box:fill-box]">
       <circle cx={x} cy={y} r={r} fill="#fff" />
-      <circle cx={x + look} cy={y + 0.4} r={pupil} fill={INK} />
-      <circle cx={x + look + pupil * 0.35} cy={y - pupil * 0.36} r={pupil * 0.31} fill="#fff" />
-    </>
+      <g
+        className="transition-transform duration-150 ease-out"
+        style={{ transform: `translate(calc(var(--look-x, ${look}) * ${reach}px), calc(var(--look-y, 0) * ${reach * 0.7}px))` }}
+      >
+        <circle cx={x} cy={y + 0.4} r={pupil} fill={INK} />
+        <circle cx={x + pupil * 0.35} cy={y - pupil * 0.36} r={pupil * 0.31} fill="#fff" />
+      </g>
+    </g>
   );
 }
 
@@ -67,10 +75,10 @@ function Brows({ y, left, right, length, color, weight = 3.5 }: {
   );
 }
 
-function ClosedEyes({ left, right, y }: { left: number; right: number; y: number }) {
+function ClosedEye({ x, y }: { x: number; y: number }) {
   return (
     <path
-      d={`M${left} ${y}q7 8 14 0M${right} ${y}q7 8 14 0`}
+      d={`M${x - 7} ${y}q7 8 14 0`}
       stroke="#fff"
       strokeWidth={3.5}
       strokeLinecap="round"
@@ -89,8 +97,14 @@ function BrightFace({ mood }: { mood: Mood }) {
       <Brows y={47.5} left={19.5} right={52.5} length={13} color="#7a1d08" />
       <circle cx={14} cy={89} r={5.5} fill="#ff9a7e" />
       <circle cx={71} cy={89} r={5.5} fill="#ff9a7e" />
-      {mood === "talking" ? (
-        <path d="M33 100q9.5-4.15 19 0-9.5 15.2-19 0z" fill="#3a0d12" stroke="#5e1405" strokeWidth={3.5} />
+      {mood === "talking" || mood === "startled" ? (
+        <path
+          className="origin-top [transform-box:fill-box] group-data-[speaking=true]/voice:animate-talk"
+          d="M33 100q9.5-4.15 19 0-9.5 15.2-19 0z"
+          fill="#3a0d12"
+          stroke="#5e1405"
+          strokeWidth={3.5}
+        />
       ) : (
         <path d="M34 100.5q8.5 2 17 0" stroke="#5e1405" strokeWidth={3.5} strokeLinecap="round" fill="none" />
       )}
@@ -104,21 +118,19 @@ const faces: Record<CharacterKind, (color: string, mood: Mood) => ReactNode> = {
       <Cover width={100} color={color} />
       <path d="M0 17h100M0 23h100M0 165h100M0 171h100M0 199h100" stroke={GOLD} strokeWidth={2} />
       <path d="M50 178l7 7-7 7-7-7z" fill={GOLD} />
-      {mood === "asleep" ? (
-        <ClosedEyes left={23} right={63} y={67} />
-      ) : (
-        <>
-          <Eye x={30} y={67} r={12.5} pupil={6.5} look={4} />
-          <Eye x={70} y={67} r={12.5} pupil={6.5} look={4} />
-        </>
-      )}
+      {mood === "asleep" || mood === "peeking" ? <ClosedEye x={30} y={67} /> : <Eye x={30} y={67} r={12.5} pupil={6.5} look={0.7} />}
+      {mood === "asleep" ? <ClosedEye x={70} y={67} /> : <Eye x={70} y={67} r={12.5} pupil={6.5} look={0.7} />}
       <g fill="none" stroke={GOLD} strokeWidth={3.5} strokeLinecap="round">
         <circle cx={30} cy={67} r={17} />
         <circle cx={70} cy={67} r={17} />
         <path d="M47 65q3-3.5 6 0M13 64L2 60M87 64l11-4" />
       </g>
-      <Brows y={42} left={22} right={62} length={16} color={CREAM} weight={4} />
-      <path d="M43 107q7 3.5 14 0" stroke={CREAM} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+      <Brows y={mood === "startled" ? 36 : 42} left={22} right={62} length={16} color={CREAM} weight={4} />
+      {mood === "startled" ? (
+        <circle cx={50} cy={109} r={5.5} fill="#0f2b20" stroke={CREAM} strokeWidth={3} />
+      ) : (
+        <path d="M43 107q7 3.5 14 0" stroke={CREAM} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+      )}
     </>
   ),
   ribbon: (color, mood) => (
@@ -146,15 +158,9 @@ const faces: Record<CharacterKind, (color: string, mood: Mood) => ReactNode> = {
       <path d="M0 131l60 39 60-39" stroke="#fff" strokeWidth={2} opacity={0.25} fill="none" />
       <circle cx={60} cy={183} r={3.5} fill="#c9d6ff" />
       <path d="M0 14h120" stroke="#c9d6ff" strokeWidth={2} />
-      {mood === "asleep" ? (
-        <ClosedEyes left={30} right={76} y={60} />
-      ) : (
-        <>
-          <Eye x={37} y={60} r={13} pupil={6.75} look={-4} />
-          <Eye x={83} y={60} r={13} pupil={6.75} look={-4} />
-          <path d="M23.5 46h27v11h-27zM69.5 46h27v11h-27z" fill={color} />
-        </>
-      )}
+      {mood === "asleep" ? <ClosedEye x={37} y={60} /> : <Eye x={37} y={60} r={13} pupil={6.75} look={-0.65} />}
+      {mood === "asleep" || mood === "peeking" ? <ClosedEye x={83} y={60} /> : <Eye x={83} y={60} r={13} pupil={6.75} look={-0.65} />}
+      {(mood === "idle" || mood === "talking") && <path d="M23.5 46h27v11h-27zM69.5 46h27v11h-27z" fill={color} />}
       <path
         d="M33 78q3.6 3.7 8.6 3M87 78q-3.6 3.7-8.6 3"
         stroke="#1f3c9f"
@@ -162,7 +168,7 @@ const faces: Record<CharacterKind, (color: string, mood: Mood) => ReactNode> = {
         strokeLinecap="round"
         fill="none"
       />
-      <Brows y={41} left={26} right={72} length={22} color="#e9e6df" />
+      <Brows y={mood === "startled" ? 34 : 41} left={26} right={72} length={22} color="#e9e6df" />
       <path d="M53 111.5q7 3.5 14 0" stroke="#0f2262" strokeWidth={3.5} strokeLinecap="round" fill="none" />
       <path d="M60 94c-7-8-22-7-31 4 7 6 23 7 31 1 8 6 24 5 31-1-9-11-24-12-31-4z" fill="#e9e6df" />
     </>
@@ -176,8 +182,8 @@ const faces: Record<CharacterKind, (color: string, mood: Mood) => ReactNode> = {
       <path d="M11 20V8.5q0-7.1 7.1-7.1h18.8q7.1 0 7.1 7.1V20z" fill={INK} />
       <path d="M11 14.2h33v4.5H11z" fill="#7d5fd0" />
       <rect x={0.6} y={18.8} width={53.7} height={5.5} rx={2.7} fill={INK} />
-      <Eye x={18.8} y={50.5} r={6.5} pupil={3.4} look={-2.5} />
-      <Eye x={36.3} y={50.5} r={6.5} pupil={3.4} look={-2.5} />
+      <Eye x={18.8} y={50.5} r={6.5} pupil={3.4} look={-0.9} />
+      <Eye x={36.3} y={50.5} r={6.5} pupil={3.4} look={-0.9} />
       <path d="M12 43.4h13.6v6.1H12zM29.4 43.4H43v6.1H29.4z" fill={color} />
       <Brows y={41.5} left={14.2} right={31.7} length={9.1} color={INK} weight={2.2} />
       <path d="M23 72.8q4.5 2.2 9 0" stroke={INK} strokeWidth={2.2} strokeLinecap="round" fill="none" />
@@ -187,8 +193,8 @@ const faces: Record<CharacterKind, (color: string, mood: Mood) => ReactNode> = {
     <>
       <Cover width={85} color={color} />
       <path d="M0 131h85" stroke={INK} strokeWidth={2} />
-      <Eye x={26} y={52} r={12} pupil={6.25} look={-4} />
-      <Eye x={59} y={52} r={12} pupil={6.25} look={-4} />
+      <Eye x={26} y={52} r={12} pupil={6.25} look={-0.75} />
+      <Eye x={59} y={52} r={12} pupil={6.25} look={-0.75} />
       <Brows y={28.5} left={19.5} right={52.5} length={13} color={INK} />
       <path d="M33 83q9.5 8.5 19 0" stroke={INK} strokeWidth={3.5} strokeLinecap="round" fill="none" />
     </>
@@ -209,7 +215,8 @@ export function Character({ kind, color, mood = "idle", className }: CharacterPr
     <svg
       viewBox={`0 0 ${width} ${height}`}
       className={cn("block w-auto shrink-0", className)}
-      style={{ aspectRatio: `${width} / ${height}` }}
+      style={{ aspectRatio: `${width} / ${height}`, "--blink": `-${(width * 7 + height) % 5}.${width % 10}s` } as CSSProperties}
+      data-eyes
       aria-hidden
     >
       {faces[kind](color, mood)}
