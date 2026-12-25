@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowDownRightIcon, LibraryIcon, MenuIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
-import { Logo } from "@/components/logo";
+import { cn } from "cn";
+import { Logo, topBar } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -19,7 +20,7 @@ export function SiteHeader() {
   const close = () => setOpen(false);
 
   return (
-    <header className="relative z-10 mx-auto grid w-full max-w-448 grid-cols-[1fr_auto] items-center px-5.5 pt-4.5 lg:grid-cols-[1fr_auto_1fr] lg:px-8 lg:pt-8.5">
+    <header className={cn(topBar, "relative z-10 grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr]")}>
       <Logo />
 
       <nav aria-label="Main" className="hidden gap-14 text-[1.1875rem] font-bold lg:flex">
@@ -40,23 +41,23 @@ export function SiteHeader() {
         </Link>
       </div>
 
-      <Button variant="ghost" size="icon-lg" className="size-11 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon-lg" className="-mr-2.25 size-11 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
         <MenuIcon className="size-6.5" />
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
-          className="top-0 left-0 flex h-dvh max-h-none max-w-none translate-none flex-col gap-0 overflow-y-auto rounded-none px-5.5 pt-4.5 pb-10 text-base ring-0 sm:max-w-none"
+          className="top-0 left-0 flex h-dvh max-h-none max-w-none translate-none flex-col gap-0 overflow-y-auto rounded-none px-5.5 pt-0 pb-10 text-base ring-0 sm:max-w-none"
         >
           <DialogTitle className="sr-only">Menu</DialogTitle>
-          <div className="flex items-center justify-between">
+          <div className="flex h-20.5 shrink-0 items-center justify-between">
             <Logo />
-            <DialogClose render={<Button variant="ghost" size="icon-lg" className="size-11" aria-label="Close menu" />}>
+            <DialogClose render={<Button variant="ghost" size="icon-lg" className="-mr-2.25 size-11" aria-label="Close menu" />}>
               <XIcon className="size-6" />
             </DialogClose>
           </div>
-          <nav aria-label="Menu" className="mt-14 flex flex-col divide-y font-heading text-[1.8125rem] font-extrabold">
+          <nav aria-label="Menu" className="mt-9 flex flex-col divide-y font-heading text-[1.8125rem] font-extrabold">
             {sections.map(({ href, label }) => (
               <Link key={href} href={href} onClick={close} className="flex items-center justify-between py-6">
                 {label}

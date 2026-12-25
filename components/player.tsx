@@ -23,11 +23,12 @@ import { cn } from "cn";
 import { AskNarrator, askSteps, type AskStep } from "@/components/ask-narrator";
 import { Jacket } from "@/components/book-cover";
 import { Portrait } from "@/components/character";
-import { Logo } from "@/components/logo";
+import { Logo, topBar } from "@/components/logo";
 import { PlayerPanels } from "@/components/player-panels";
 import { GroupPhoto, Lead, MainAction, Meta, Notice, Screen, ScreenTitle, TextAction } from "@/components/screen";
 import { SpokenLines, Stage } from "@/components/stage";
 import { Button } from "@/components/ui/button";
+import { useNarration } from "@/components/use-narration";
 import { books, cast, languages, type Book, type Language, type Scene } from "@/lib/story";
 
 /** Everything the player can show. Any of these also works in the address, like `?view=chapters`. */
@@ -67,12 +68,12 @@ export function Player({ slug }: { slug: string }) {
 }
 
 function PlayerScreen({ slug }: { slug: string }) {
-  const book = books[slug];
+  const story = books[slug];
   const free = slug === "the-last-train";
   const router = useRouter();
   const address = useSearchParams();
 
-  const [index, setIndex] = useState(() => Math.max(0, book.scenes.findIndex(({ at }) => at === address.get("at"))));
+  const [index, setIndex] = useState(() => Math.max(0, story.scenes.findIndex(({ at }) => at === address.get("at"))));
   const [view, setView] = useState<PlayerView>((address.get("view") as PlayerView) ?? "stage");
   const [playing, setPlaying] = useState(view === "stage" && !address.has("paused"));
   const [language, setLanguage] = useState<Language>((address.get("language") as Language) ?? "en");
@@ -82,13 +83,25 @@ function PlayerScreen({ slug }: { slug: string }) {
   const requestedStep = address.get("step") as AskStep;
   const [askStep] = useState<AskStep>(askSteps.includes(requestedStep) ? requestedStep : free ? "listening" : "permission");
 
-  const scene = book.scenes[index];
   // The last panel stays in place while it slides away.
   const panelOpen = panelViews.has(view);
   const [panel, setPanel] = useState(view);
   if (panelOpen && panel !== view) setPanel(view);
 
   const waiting = view === "preparing" || view === "buffering";
+
+  const narration = useNarration({
+    recording: free ? slug : undefined,
+    book: story,
+    index,
+    language,
+    playing: playing && view === "stage",
+    speed,
+    onLineEnd: () => step(1),
+    onBlocked: () => setPlaying(false),
+  });
+  const { book } = narration;
+  const scene = book.scenes[index];
 
   const open = (next: PlayerView) => {
     setPlaying(false);
@@ -99,6 +112,10 @@ function PlayerScreen({ slug }: { slug: string }) {
     setPlaying(true);
   };
   const close = () => setView("stage");
+  const replayLine = () => {
+    narration.replay();
+    resume();
+  };
 
   useEffect(() => {
     if (!waiting) return;
@@ -123,6 +140,7 @@ function PlayerScreen({ slug }: { slug: string }) {
 
   /** Move to the closest prepared scene, or ask before preparing more. */
   const seek = (position: number) => {
+    if (narration.seek) return setIndex(narration.seek(position));
     if (scene.readyTo && position > scene.heard + READY_AHEAD) {
       setSkipTo("14:35");
       return open("skip");
@@ -177,18 +195,18 @@ function PlayerScreen({ slug }: { slug: string }) {
       onLanguage={chooseLanguage}
       onSwitch={() => setView("preparing")}
       onChapter={chooseChapter}
-      onReplay={resume}
+      onReplay={replayLine}
     />
   );
 
   switch (view) {
     case "ask":
       return (
-        <AskNarrator book={book} scene={scene} language={language} firstStep={askStep} onBack={resume} onMenu={() => open("menu")} />
+        <AskNarrator book={book} scene={scene} language={language} firstStep={askStep} onBack={replayLine} onMenu={() => open("menu")} />
       );
 
     case "read-along":
-      return <ReadAlong book={book} index={index} onClose={close} onReplay={resume} />;
+      return <ReadAlong book={book} index={index} onClose={close} onReplay={replayLine} />;
 
     case "finished":
       return (
@@ -301,6 +319,7 @@ function PlayerScreen({ slug }: { slug: string }) {
         book={book}
         scene={scene}
         closeHref={free ? "/" : "/books"}
+        paused={!playing && !waiting}
         onTitle={scene.place.startsWith("Page") ? () => open("go-to-page") : undefined}
       >
         <Button variant="soft" size="pill-sm" onClick={() => open("read-along")} className="gap-1.5 px-3.5 lg:h-14.75 lg:px-6 lg:text-xl">
@@ -312,13 +331,10 @@ function PlayerScreen({ slug }: { slug: string }) {
         </Button>
       </PlayerHeader>
 
-      <main className="isolate mx-auto flex w-full max-w-448 grow flex-col items-center px-2.5 pb-6 lg:px-8 lg:pb-14">
-        <p role="status" className="mt-2 h-6 text-lg font-bold text-leaf">
-          {!playing && !waiting && view === "stage" ? "Paused" : ""}
-        </p>
-        <div className={cn("flex w-full grow flex-col items-center gap-10 lg:gap-4", scene.bookFirst && "flex-col-reverse justify-end")}>
-          <div className={cn("flex w-full justify-center px-3.5 pt-4 lg:pt-7.5", scene.onStage.length > 6 && "pt-0 lg:-mt-6 lg:pt-0")}>
-            <SpokenLines key={`${scene.at}-${language}`} lines={scene.lines} language={language} />
+      <main className="isolate mx-auto flex w-full max-w-448 grow flex-col items-center px-2.5 pb-6 lg:px-8 lg:pb-10">
+        <div className={cn("flex w-full grow flex-col items-center gap-10 lg:gap-4", scene.bookFirst && "flex-col-reverse justify-end pt-8 lg:pt-12")}>
+          <div className={cn("flex w-full justify-center px-3.5 pt-8 lg:pt-13", scene.onStage.length > 6 && "pt-4 lg:-mb-3 lg:pt-3")}>
+            <SpokenLines key={`${index}-${language}`} lines={scene.lines} language={language} />
           </div>
           <div className={cn("flex w-full justify-center", !scene.bookFirst && "mt-auto")}>
             <Stage key={scene.onStage.length > 6 ? "crowd" : "shelf"} scene={scene} speaking={playing} />
@@ -386,11 +402,12 @@ type PlayerHeaderProps = {
   book: Book;
   scene: Scene;
   closeHref: string;
+  paused?: boolean;
   onTitle?: () => void;
   children: React.ReactNode;
 };
 
-function PlayerHeader({ book, scene, closeHref, onTitle, children }: PlayerHeaderProps) {
+function PlayerHeader({ book, scene, closeHref, paused, onTitle, children }: PlayerHeaderProps) {
   const router = useRouter();
   const name = (
     <>
@@ -400,25 +417,34 @@ function PlayerHeader({ book, scene, closeHref, onTitle, children }: PlayerHeade
   );
   const nameStyle = "flex max-w-full items-center gap-1.5 text-[1.0625rem] leading-tight font-bold lg:text-[1.75rem]";
   return (
-    <header className="mx-auto w-full max-w-448 px-2.5 lg:px-8">
-      <div className="grid h-20.5 grid-cols-[auto_1fr_auto] items-center gap-1 border-b lg:h-31.5 lg:grid-cols-[1fr_auto_1fr]">
-        <button type="button" onClick={() => router.push(closeHref)} aria-label="Leave the player" className="grid size-10 place-items-center lg:hidden">
-          <ChevronLeftIcon className="size-6" />
-        </button>
-        <Logo className="max-lg:hidden" />
-        <div className="min-w-0 lg:-mt-4 lg:flex lg:flex-col lg:items-center">
-          {onTitle ? (
-            <button type="button" onClick={onTitle} className={nameStyle}>
-              {name}
-              <ChevronDownIcon className="size-4 shrink-0 lg:hidden" />
-            </button>
-          ) : (
-            <h1 className={nameStyle}>{name}</h1>
-          )}
-          <p className="text-sm text-muted-foreground lg:mt-0.5 lg:text-[1.0625rem]">{scene.place}</p>
-        </div>
-        <div className="flex items-center gap-1.5 justify-self-end lg:gap-5.5">{children}</div>
+    <header
+      className={cn(
+        topBar,
+        "relative grid-cols-[auto_1fr_auto] gap-1 px-2.5 after:absolute after:inset-x-2.5 after:bottom-0 after:border-b after:border-border lg:grid-cols-[1fr_auto_1fr] lg:after:inset-x-8",
+      )}
+    >
+      <button type="button" onClick={() => router.push(closeHref)} aria-label="Leave the player" className="grid size-10 place-items-center lg:hidden">
+        <ChevronLeftIcon className="size-6" />
+      </button>
+      <Logo className="max-lg:hidden" />
+      <div className="relative min-w-0 lg:flex lg:items-baseline lg:gap-3.5">
+        {onTitle ? (
+          <button type="button" onClick={onTitle} className={nameStyle}>
+            {name}
+            <ChevronDownIcon className="size-4 shrink-0 lg:hidden" />
+          </button>
+        ) : (
+          <h1 className={nameStyle}>{name}</h1>
+        )}
+        <p className="relative flex gap-2 text-sm whitespace-nowrap text-muted-foreground lg:text-xl">
+          {scene.place}
+          {/* On large screens this hangs off the end, so the title stays put when it appears. */}
+          <span role="status" className="font-bold text-leaf lg:absolute lg:bottom-0 lg:left-full lg:ml-3.5">
+            {paused && <span className="block animate-arrive">Paused</span>}
+          </span>
+        </p>
       </div>
+      <div className="flex items-center gap-1.5 justify-self-end lg:gap-5.5">{children}</div>
     </header>
   );
 }

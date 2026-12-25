@@ -37,6 +37,16 @@ bun dev
 
 Then open [http://localhost:3000](http://localhost:3000).
 
+The free sample plays without an API key, because its voices are already recorded in `public/audio`. To record them again with Bulbul, create a file named `.env.local`, add your [Sarvam key](https://indus.sarvam.ai), and run the script:
+
+```bash
+SARVAM_API_KEY=your-key
+```
+
+```bash
+bun scripts/make-sample-voices.ts en
+```
+
 ## Built with
 
 - [Next.js](https://nextjs.org) and [React](https://react.dev)

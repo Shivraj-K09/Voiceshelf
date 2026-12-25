@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronLeftIcon, EyeIcon, EyeOffIcon, XIcon, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
 import { Character, type Mood } from "@/components/character";
-import { Logo } from "@/components/logo";
+import { Logo, topBar } from "@/components/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cast, languages, type CastId, type Language } from "@/lib/story";
@@ -23,17 +23,17 @@ type ScreenProps = {
 export function Screen({ title, corner, closeHref = "/", onBack, className, children }: ScreenProps) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto grid w-full max-w-448 grid-cols-[1fr_auto_1fr] items-center px-3 pt-4 lg:px-8 lg:pt-9">
+      <header className={cn(topBar, "grid-cols-[1fr_auto_1fr]")}>
         <div className="flex items-center">
           {title && (
-            <button type="button" onClick={onBack} aria-label="Back to the story" className="grid size-11 place-items-center lg:hidden">
+            <button type="button" onClick={onBack} aria-label="Back to the story" className="-ml-3 grid size-11 place-items-center lg:hidden">
               <ChevronLeftIcon className="size-6" />
             </button>
           )}
-          <Logo className={cn("ml-2.25 lg:ml-0 lg:text-[1.6875rem]", title && "max-lg:hidden")} />
+          <Logo className={cn(title && "max-lg:hidden")} />
         </div>
         <div>{title && <h1 className="text-[1.3125rem] font-bold lg:text-[1.625rem]">{title}</h1>}</div>
-        <div className="justify-self-end">
+        <div className="-mr-2.25 justify-self-end lg:-mr-2">
           {corner ?? (
             <Link href={closeHref} aria-label="Close" className="grid size-11 place-items-center rounded-full hover:bg-secondary">
               <XIcon className="size-5.5 lg:size-6.5" />
@@ -41,7 +41,7 @@ export function Screen({ title, corner, closeHref = "/", onBack, className, chil
           )}
         </div>
       </header>
-      <main className={cn("stagger mx-auto flex w-full max-w-440 grow flex-col items-center px-6.5 pb-16 text-center lg:pb-22", className)}>
+      <main className={cn("stagger -mt-5 lg:-mt-11 mx-auto flex w-full max-w-440 grow flex-col items-center px-6.5 pb-16 text-center lg:pb-22", className)}>
         {children}
       </main>
     </div>

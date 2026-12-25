@@ -129,7 +129,7 @@ export function Hero() {
 
   return (
     <section className="overflow-x-clip text-center">
-      <h1 className={cn("mt-14 text-[3.3125rem] md:text-7xl lg:mt-23 lg:text-[8.25rem]", displayHeading, fade)}>
+      <h1 className={cn("mt-9 text-[3.3125rem] md:text-7xl lg:mt-15.5 lg:text-[8.25rem]", displayHeading, fade)}>
         Press play on{" "}
         <span className="relative inline-block whitespace-nowrap">
           any book.
@@ -236,7 +236,7 @@ export function Hero() {
         <span className="max-md:hidden">
           The Last Train <span className="mx-3">•</span>{" "}
         </span>
-        29-second sample <span className="mx-1.5 md:mx-3">•</span> No key needed
+        28-second sample <span className="mx-1.5 md:mx-3">•</span> No key needed
       </p>
     </section>
   );

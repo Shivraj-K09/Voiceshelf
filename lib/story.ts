@@ -111,65 +111,58 @@ const everyone: CastId[] = [
 const chapter = (number: number, scenes: Omit<Scene, "place">[]): Scene[] =>
   scenes.map((scene) => ({ ...scene, place: `Chapter ${number}`, progress: `Ch. ${number}  ·  ${scene.progress}` }));
 
+/** The sample has real audio, so `useNarration` fills in its times from the clips. */
+const sampleScene = (
+  onStage: CastId[],
+  speaker: CastId,
+  text: string,
+  translations: NonNullable<Line["translations"]>,
+): Scene => ({ at: "0:00", from: "0:00", onStage, lines: [{ speaker, text, translations }], place: "Free sample", progress: "", heard: 0 });
+
 export const books: Record<string, Book> = {
   "the-last-train": {
     title: "The Last Train",
     met: ["nora", "hale"],
-    ending: { detail: "Free sample  ·  0:29", onStage: ["nora", "hale", "stranger"] },
-    timeline: [["narrator", 24], ["hale", 38], ["nora", 100]],
+    ending: { detail: "Free sample", onStage: ["nora", "hale", "stranger"] },
+    timeline: [],
     answers: [{ question: "Who is Mr Hale?", answer: "He’s Nora’s father. They’re at the station together." }],
     scenes: [
-      {
-        at: "0:00",
-        from: "0:00",
-        onStage: ["narrator"],
-        lines: [
-          {
-            speaker: "narrator",
-            text: "Nora reached the station a little after midnight. Her father was sitting alone on the bench.",
-            translations: {
-              hi: "नोरा आधी रात के कुछ देर बाद स्टेशन पहुँची। उसके पिता बेंच पर अकेले बैठे थे।",
-              te: "అర్ధరాత్రి దాటిన కాసేపటికి నోరా స్టేషన్‌కు చేరుకుంది. ఆమె తండ్రి బెంచీ మీద ఒంటరిగా కూర్చుని ఉన్నాడు.",
-            },
-          },
-        ],
-        place: "Free sample",
-        progress: "0:29",
-        heard: 0,
-      },
-      {
-        at: "0:07",
-        from: "0:07",
-        onStage: ["nora", "hale"],
-        lines: [
-          {
-            speaker: "hale",
-            text: "You should be asleep.",
-            translations: { hi: "तुम्हें तो सो जाना चाहिए था।", te: "నువ్వు ఈపాటికి నిద్రపోవాలి." },
-          },
-        ],
-        place: "Free sample",
-        progress: "0:29",
-        heard: 28,
-      },
-      {
-        at: "0:16",
-        from: "0:11",
-        onStage: ["nora", "hale"],
-        lines: [
-          {
-            speaker: "nora",
-            text: "You told me the last train had already gone.",
-            translations: {
-              hi: "आपने तो कहा था कि आख़िरी ट्रेन जा चुकी है।",
-              te: "ఆఖరి రైలు వెళ్ళిపోయిందని చెప్పావు కదా.",
-            },
-          },
-        ],
-        place: "Free sample",
-        progress: "0:29",
-        heard: 55,
-      },
+      sampleScene(["narrator"], "narrator", "Nora reached the station a little after midnight. Her father was sitting alone on the bench.", {
+        hi: "नोरा आधी रात के कुछ देर बाद स्टेशन पहुँची। उसके पिता बेंच पर अकेले बैठे थे।",
+        te: "అర్ధరాత్రి దాటిన కాసేపటికి నోరా స్టేషన్‌కు చేరుకుంది. ఆమె తండ్రి బెంచీ మీద ఒంటరిగా కూర్చుని ఉన్నాడు.",
+      }),
+      sampleScene(["nora", "hale"], "hale", "You should be asleep.", {
+        hi: "तुम्हें तो सो जाना चाहिए था।",
+        te: "నువ్వు ఈపాటికి నిద్రపోవాలి.",
+      }),
+      sampleScene(["nora", "hale"], "narrator", "The platform clock had stopped at twenty past nine.", {
+        hi: "प्लेटफ़ॉर्म की घड़ी नौ बजकर बीस मिनट पर रुकी हुई थी।",
+        te: "ప్లాట్‌ఫారం గడియారం తొమ్మిది గంటల ఇరవై నిమిషాల దగ్గర ఆగిపోయింది.",
+      }),
+      sampleScene(["nora", "hale"], "nora", "You told me the last train had already gone.", {
+        hi: "आपने तो कहा था कि आख़िरी ट्रेन जा चुकी है।",
+        te: "ఆఖరి రైలు వెళ్ళిపోయిందని చెప్పావు కదా.",
+      }),
+      sampleScene(["nora", "hale"], "hale", "It has. Don’t look at it, Nora.", {
+        hi: "हाँ, जा चुकी है। उधर मत देखो, नोरा।",
+        te: "వెళ్ళిపోయింది. అటు చూడకు, నోరా.",
+      }),
+      sampleScene(["nora", "hale", "stranger"], "stranger", "Then why are you both still waiting?", {
+        hi: "तो फिर आप दोनों अब तक किसका इंतज़ार कर रहे हैं?",
+        te: "మరి మీరిద్దరూ ఇంకా ఎవరి కోసం ఎదురుచూస్తున్నారు?",
+      }),
+      sampleScene(["nora", "hale", "stranger"], "nora", "Father, who is that man?", {
+        hi: "पिताजी, वह आदमी कौन है?",
+        te: "నాన్నా, ఆ మనిషి ఎవరు?",
+      }),
+      sampleScene(["nora", "hale", "stranger"], "hale", "Someone I hoped you would never meet.", {
+        hi: "कोई ऐसा, जिससे मैं चाहता था कि तुम कभी न मिलो।",
+        te: "నువ్వు ఎప్పటికీ కలవకూడదని నేను కోరుకున్న మనిషి.",
+      }),
+      sampleScene(["nora", "hale", "stranger"], "narrator", "The train doors opened without a sound.", {
+        hi: "ट्रेन के दरवाज़े बिना आवाज़ के खुल गए।",
+        te: "రైలు తలుపులు చప్పుడు లేకుండా తెరుచుకున్నాయి.",
+      }),
     ],
   },
 

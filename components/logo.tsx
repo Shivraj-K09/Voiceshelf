@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { cn } from "cn";
 
+/** Every page's top bar uses this, so the logo never moves between pages. Add the grid columns yourself. */
+export const topBar = "mx-auto grid h-20.5 w-full max-w-448 items-center px-5.5 lg:h-31.5 lg:px-8";
+
 /** Five books on a shelf. Their heights make a V and a sound wave. */
 export function Logo({ className }: { className?: string }) {
   return (
@@ -8,7 +11,7 @@ export function Logo({ className }: { className?: string }) {
       href="/"
       aria-label="Voiceshelf home"
       className={cn(
-        "inline-flex items-center gap-[0.3em] text-[1.35rem] leading-none font-extrabold tracking-[-0.03em] lg:text-[1.84rem]",
+        "flex w-fit items-center gap-[0.3em] text-[1.35rem] leading-none font-extrabold tracking-[-0.03em] lg:text-[1.84rem]",
         className,
       )}
     >

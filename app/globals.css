@@ -193,6 +193,8 @@
   /* Desktop screens are drawn at 1920 x 1080. Every size is in rem, so they scale together. */
   html {
     @apply scroll-smooth font-sans;
+    /* Always show the scrollbar, so pages line up whether they scroll or not. */
+    overflow-y: scroll;
     @media (width >= 64rem) {
       font-size: clamp(75%, min(0.8333vw, 1.62svh), 137.5%);
     }
@@ -202,6 +204,13 @@
   }
   body {
     @apply bg-background tracking-[-0.018em] text-foreground;
+  }
+  /* An open dialog hides the scrollbar. Pad the page instead of leaving a bright gutter beside the backdrop. */
+  html[style*="--scrollbar-width"] {
+    scrollbar-gutter: auto !important;
+    & body {
+      padding-right: var(--scrollbar-width);
+    }
   }
   button:not(:disabled) {
     cursor: pointer;
