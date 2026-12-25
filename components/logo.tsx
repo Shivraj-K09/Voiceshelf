@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { cn } from "cn";
+
+/** Five books on a shelf. Their heights make a V and a sound wave. */
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link
+      href="/"
+      aria-label="Voiceshelf home"
+      className={cn(
+        "inline-flex items-center gap-[0.3em] text-[1.35rem] leading-none font-extrabold tracking-[-0.03em] lg:text-[1.84rem]",
+        className,
+      )}
+    >
+      <svg viewBox="0 0 36 30" className="h-[1.12em] w-auto" aria-hidden>
+        <rect x={1} width={5.8} height={25} rx={1.4} fill="#1e4d3b" />
+        <rect x={8} y={7} width={5.8} height={18} rx={1.4} fill="#2f56d9" />
+        <rect x={15} y={13} width={5.8} height={12} rx={1.4} fill="#f4502a" />
+        <rect x={22} y={7} width={5.8} height={18} rx={1.4} fill="#ffc84a" />
+        <rect x={29} width={5.8} height={25} rx={1.4} fill="#c9b6f7" />
+        <rect y={26} width={36} height={3.6} rx={1} fill="#1b1b22" />
+      </svg>
+      Voiceshelf
+    </Link>
+  );
+}

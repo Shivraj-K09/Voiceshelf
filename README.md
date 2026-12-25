@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Voiceshelf
 
-## Getting Started
+**Press play on any book.**
 
-First, run the development server:
+Voiceshelf turns a book into a full-cast audiobook. Every character gets their own voice, in the language you choose. Lost track of the story? Pause and ask. The answer never spoils what comes next.
+
+**[Open Voiceshelf](https://tryvoiceshelf.vercel.app)**
+
+![Voiceshelf home page: a shelf of colourful books with faces](docs/home.png)
+
+## How it works
+
+1. **Add your book.** Upload a PDF, EPUB, DOCX or TXT file.
+2. **Meet the cast.** Voiceshelf finds who is speaking and gives each character a voice.
+3. **Press play.** Listen in English, Hindi or Telugu, and follow the words on screen.
+4. **Pause and ask.** Ask "Who is Mr Hale?" and get an answer based only on what you've heard so far.
+
+## Powered by Sarvam
+
+| Sarvam product | What it does |
+|---|---|
+| **Bulbul** | Gives every character a voice |
+| **Sarvam 105B** | Finds the speakers, translates the story and answers questions |
+| **Saaras** | Understands questions you ask out loud |
+| **Document AI** | Reads scanned books |
+
+## Install
+
+You need [Git](https://git-scm.com) and [Bun](https://bun.sh).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
+git clone https://github.com/Shivraj-K09/Voiceshelf.git
+cd Voiceshelf
+bun install
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Built with
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- [Next.js](https://nextjs.org) and [React](https://react.dev)
+- [TypeScript](https://www.typescriptlang.org)
+- [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com)
+- [Motion](https://motion.dev) and [Zustand](https://zustand.docs.pmnd.rs)
+- [Sarvam AI](https://www.sarvam.ai)
 
-## Learn More
+## Good to know
 
-To learn more about Next.js, take a look at the following resources:
+- Voiceshelf is in active development, so some features are still on the way.
+- The voices are AI, not real people.
+- Only add books you have the right to use.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) 2026.
