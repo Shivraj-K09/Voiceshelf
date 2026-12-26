@@ -226,3 +226,69 @@
     }
   }
 }
+
+/* Keep the same stage mounted while the narrator takes the controls. */
+.story-player {
+  /* Characters rise from below the shelf. Without this the page grows for a moment. */
+  overflow: clip;
+  transition: padding 440ms var(--ease-glide);
+}
+.narrator-panel {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: min(23rem, 55dvh);
+  max-height: 95dvh;
+  padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  background: #fff6d9;
+  border: 1px solid #eadfbf;
+  border-radius: 2rem 2rem 0 0;
+  opacity: 0;
+  transform: translateY(100%);
+  transition: transform 320ms var(--ease-glide), opacity 220ms ease, display 320ms allow-discrete, overlay 320ms allow-discrete;
+}
+.narrator-panel::backdrop { background: transparent; }
+@media (width >= 64rem) {
+  .story-player[data-asking=true] { padding-right: 35rem; }
+  .narrator-panel {
+    inset: 1.5rem 1.5rem 1.5rem auto;
+    height: auto;
+    width: 33.5rem;
+    padding: 2.25rem;
+    border: none;
+    border-radius: 2rem;
+    background: #ebf3e8;
+    transform: translateX(110%);
+  }
+
+}
+@media (width < 64rem) {
+  .story-player[data-asking=true] {
+    min-height: calc(100dvh - min(23rem, 55dvh));
+    padding-bottom: min(23rem, 55dvh);
+    height: 100dvh;
+    overflow-y: auto;
+  }
+  .story-player[data-asking=true] main { padding-bottom: .5rem; }
+  .story-player[data-asking=true] main > :first-child { gap: .5rem; padding-top: 0; }
+  .story-player[data-asking=true] main > :first-child > :first-child { padding-top: .5rem; }
+  .story-player[data-asking=true] .stagger p { font-size: 1rem; margin-top: .4rem; }
+  .story-player[data-asking=true] .story-controls { margin-top: .5rem; }
+  .story-player[data-asking=true] .story-controls > :is(p, :last-child) { display: none; }
+
+  .narrator-panel:has(input:focus) { height: min(11rem, 85dvh); }
+  .narrator-panel:has(input:focus) .narrator-body { display: none; }
+  .narrator-panel:has(input:focus) footer > div { display: none; }
+}
+.narrator-panel[open] {
+  opacity: 1;
+  transform: translate(0);
+  transition-duration: 440ms;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(100%);
+    @media (width >= 64rem) { transform: translateX(110%); }
+  }
+}

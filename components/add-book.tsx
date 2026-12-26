@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { storageMessage } from "@/lib/storage";
+
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRightIcon, BookOpenIcon, CheckIcon, FileTextIcon, KeyRoundIcon, LoaderCircleIcon, PencilIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, FileTextIcon, KeyRoundIcon, LoaderCircleIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { cn } from "cn";
-import { Jacket } from "@/components/book-cover";
+import { extractStory, nextClip, sessionKeys, type Narration } from "@/lib/narration";
+import { extractCover, saveBook, savedEditions, type SavedEdition } from "@/lib/cover";
+import { Jacket, ShelfJacket } from "@/components/book-cover";
 import { GroupPhoto, KeyField, LanguageChoice, Lead, MainAction, Meta, Notice, Screen, ScreenTitle, TextAction } from "@/components/screen";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,23 +38,96 @@ function AddBookSteps() {
   const [dragging, setDragging] = useState(false);
   const [done, setDone] = useState(0);
 
-  const preparing = step === "preparing";
-  useEffect(() => {
-    if (!preparing) return;
-    const timer = setTimeout(() => (done < stages.length - 1 ? setDone(done + 1) : setStep("ready")), 1500);
-    return () => clearTimeout(timer);
-  }, [preparing, done]);
+  const selection = useRef(0);
+  const [cover, setCover] = useState<string>();
+  const [useOriginal, setUseOriginal] = useState(true);
+  const [reading, setReading] = useState(false);
+  const [source, setSource] = useState<File>();
+  const [coverId, setCoverId] = useState("");
+  const artwork = useOriginal ? cover : undefined;
+  const [story, setStory] = useState<Narration>();
+  const [editions, setEditions] = useState<SavedEdition[]>([]);
+  const existing = editions.find(e => e.language === language);
+  const [pending, setPending] = useState<{id:string; narration:Narration} | null>(null);
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
 
-  const choose = (chosen?: File) => {
+  const choose = async (chosen?: File) => {
     if (!chosen) return;
+    const current = ++selection.current;
+    setEditions([]);
+    setStory(undefined);
+    setSource(chosen);
     setFile(chosen.name);
+    setTitle(chosen.name.replace(/\.\w+$/, "").trim() || "Untitled");
+    setCoverId(Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join(""));
+    setCover(undefined);
+    setUseOriginal(true);
+    setKeyError("");
+    setReading(true);
     setStep(ACCEPTED.some((type) => chosen.name.toLowerCase().endsWith(type)) ? "details" : "unreadable");
+    if (!ACCEPTED.some(type => chosen.name.toLowerCase().endsWith(type))) return;
+    const parsed = await extractStory(chosen, language, new AbortController().signal).catch(() => undefined);
+    if (current !== selection.current) return;
+    if (!parsed) return setStep("unreadable");
+    try {
+      const saved = await savedEditions(parsed);
+      const image = await extractCover(chosen).catch(() => undefined);
+      if (current !== selection.current) return;
+      setStory(parsed);
+      setEditions(saved);
+      if (saved.length && !saved.some(e => e.language === language)) setLanguage(saved[0].language);
+      setCover(image);
+    } catch {
+      if (current === selection.current) setKeyError("Could not check My books. Enable browser storage and choose the file again.");
+    } finally {
+      if (current === selection.current) setReading(false);
+    }
   };
 
-  const prepare = () => {
+  const openSaved = (id: string) => router.push("/listen/upload?id=" + encodeURIComponent(id) + "&saved");
+
+  const prepare = async () => {
+    if (!source || !story || job.current) return;
+    if (existing) return openSaved(existing.id);
     if (!key.trim()) return setKeyError("Paste your Sarvam key first.");
     setDone(0);
     setStep("preparing");
+    const controller = new AbortController();
+    job.current = controller;
+    const { signal } = controller;
+    let phase = 2;
+    try {
+      // Recheck inside the lock: a second tab may have finished while this
+      // form was open. Never submit a paid request if storage is unavailable.
+      await navigator.locks.request("voiceshelf.prepare", { signal }, async () => {
+        const saved = (await savedEditions(story)).find(e => e.language === language);
+        signal.throwIfAborted();
+        if (saved) return openSaved(saved.id);
+        let narration = pending?.id === coverId ? pending.narration : undefined;
+        if (!narration || narration.language !== language) {
+          narration = { ...structuredClone(story), language };
+          phase = 1;
+          setDone(1);
+          await nextClip(narration, key.trim(), signal, () => setDone(2));
+          setPending({id:coverId,narration});
+        }
+        phase = 2;
+        await saveBook({ id: coverId, title, image: artwork, added: Date.now(), file: source, narration });
+        signal.throwIfAborted();
+        setPending(null);
+        sessionKeys.set(coverId, key.trim());
+        setStep("ready");
+      });
+    } catch (error) {
+      if (signal.aborted) return;
+
+      setKeyError(phase === 2 ? storageMessage(error,"save this book") :
+        error instanceof Error ? error.message : "Could not prepare this book.");
+      setStep("details");
+    } finally {
+      if (job.current === controller) job.current = null;
+    }
   };
 
   const filePicker = (label: string, className?: string) => (
@@ -77,8 +154,8 @@ function AddBookSteps() {
     case "file":
       return (
         <Screen key={step}>
-          <ScreenTitle className="mt-18 text-[2.625rem] lg:mt-29 lg:text-[4.25rem]">Add your book</ScreenTitle>
-          <Lead className="mt-6 lg:mt-10">Choose a file to turn into a full-cast audiobook.</Lead>
+          <ScreenTitle className="mt-10 text-[2rem] lg:mt-20 lg:text-[2.75rem]">Add your book</ScreenTitle>
+          <p className="mt-3 text-base text-muted-foreground lg:text-lg">Turn your book into a full-cast audiobook.</p>
           <div
             onDragOver={(event) => {
               event.preventDefault();
@@ -91,16 +168,21 @@ function AddBookSteps() {
               choose(event.dataTransfer.files[0]);
             }}
             className={cn(
-              "mt-14 flex w-full max-w-193 flex-col items-center rounded-[1.875rem] border-2 border-dashed border-[#dcac8b] bg-[#fff4e8] px-5 py-8.5 transition-colors lg:mt-18.5 lg:pt-12 lg:pb-6",
+              "mt-9 flex w-full max-w-162 flex-col items-center rounded-[1.75rem] border-2 border-dashed border-[#dfb99f] bg-[#fff6ed] px-4 py-7 transition-colors lg:mt-12 lg:py-10",
               dragging && "border-primary bg-blush",
             )}
           >
-            <BookOpenIcon className="size-12 text-primary" />
-            <p className="mt-5 hidden text-xl font-medium md:block">Drop your book here or</p>
-            {filePicker("Choose a file", "mt-6 md:mt-4")}
-            <p className="mt-7 text-sm text-muted-foreground lg:mt-5.5 lg:text-[1.0625rem]">PDF, EPUB, DOCX, TXT or scanned pages</p>
+            <GroupPhoto members={["narrator", "nora", "hale"]} mood="idle" className="w-40 text-[4.25rem] lg:w-48 lg:text-[5rem] [&>div:last-child]:h-1" />
+            <p className="mt-6 text-lg font-bold lg:text-xl">Made for books and stories.</p>
+            <p className="mt-1.5 max-w-112 text-sm leading-relaxed text-balance text-muted-foreground lg:text-base">
+              Uploading other documents may give unexpected results. Preparing audio uses your Sarvam credits.
+            </p>
+            {filePicker("Choose a file", "mt-6 h-12 px-7 text-base lg:h-13 lg:px-8 lg:text-base")}
+            <p className="mt-4 text-sm leading-relaxed text-balance text-muted-foreground">
+              <span className="hidden md:inline">Or drop your file here &middot; </span>Searchable PDF, EPUB, DOCX or TXT
+            </p>
           </div>
-          <p className="mt-14 text-muted-foreground lg:mt-17 lg:text-lg">Listening to your own book requires a Sarvam API key.</p>
+          <p className="mt-8 text-sm text-balance text-muted-foreground lg:text-base">You&apos;ll need a Sarvam API key for your own book.</p>
           <Link href="/listen/the-last-train" className={buttonVariants({ variant: "link", size: "text", className: "mt-3 lg:mt-3.5 lg:text-lg" })}>
             Try the free sample instead <ArrowRightIcon />
           </Link>
@@ -154,7 +236,7 @@ function AddBookSteps() {
             }}
           >
             <div className="flex items-center gap-5 border-b pb-7 lg:gap-7.5 lg:pb-7.5">
-              <Jacket label="Night" title="Signal" className="h-28 lg:h-34.75" />
+              <ShelfJacket title={coverId ? title : "Night Signal"} image={artwork} className="h-28 lg:h-34.75" />
               <div className="min-w-0">
                 <h2 className="truncate text-[1.4375rem] font-bold lg:text-[2.0625rem]">{file}</h2>
                 <Button type="button" variant="link" size="text" className="px-0" onClick={() => setStep("file")}>
@@ -162,8 +244,26 @@ function AddBookSteps() {
                 </Button>
               </div>
             </div>
+            {coverId && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                {reading ? <span role="status">Checking My books and reading your file...</span> : (
+                  <>
+                    {cover ? <button type="button" className="font-bold text-leaf underline" onClick={() => setUseOriginal(!useOriginal)}>
+                      {useOriginal ? "Use default cover" : "Use original cover"}
+                    </button> : <span>Using a Voiceshelf cover</span>}
+                    <span>Stored on this device.</span>
+                  </>
+                )}
+              </div>
+            )}
             <p className="mt-10 mb-4 text-lg font-bold lg:mt-14 lg:mb-3.5 lg:text-[1.375rem]">Listen in</p>
             <LanguageChoice value={language} onChange={setLanguage} />
+            {existing ? <div className="mt-8 rounded-2xl bg-secondary p-5" role="status">
+              <p className="text-lg font-bold">Already in My books</p>
+              <p className="mt-2 break-words">Open {existing.title} with your saved voices and progress. Playing saved audio uses no credits.</p>
+              <Button type="submit" size="pill" className="mt-5 w-full">Open saved book</Button>
+            </div> : !reading && <>
+            {editions.length > 0 && <p className="mt-6 text-leaf">This is a new listening language. Preparing it uses Sarvam credits.</p>}
             <div className="mt-11 mb-3 flex items-center justify-between lg:mt-12.5">
               <label htmlFor="sarvam-key" className="text-lg font-bold lg:text-[1.375rem]">
                 Sarvam API key
@@ -174,11 +274,12 @@ function AddBookSteps() {
             </div>
             {keyField()}
             <p className="mt-4 text-[0.9375rem] leading-[1.35] text-muted-foreground lg:text-lg lg:leading-[1.3]">
-              Your key stays in this tab. Sarvam charges for processing and audio. We prepare about 3 minutes ahead.
+              Your key is held in memory and sent through our server to Sarvam. Sarvam charges for processing and audio. We prepare about 3 minutes ahead.
             </p>
-            <Button type="submit" size="pill" className="mt-14 w-full lg:mt-19">
-              Prepare my book
+            <Button type="submit" disabled={!story} size="pill" className="mt-14 w-full lg:mt-19">
+              {pending?.id === coverId && pending.narration.language === language ? "Retry save" : "Prepare my book"}
             </Button>
+            </>}
           </form>
         </Screen>
       );
@@ -186,7 +287,7 @@ function AddBookSteps() {
     case "preparing":
       return (
         <Screen key={step}>
-          <Jacket label="Night" title="Signal" className="mt-12 h-36.5 lg:mt-14 lg:h-51.75" />
+          <ShelfJacket title={coverId ? title : "Night Signal"} image={artwork} className="mt-12 h-36.5 lg:mt-14 lg:h-51.75" />
           <ScreenTitle className="mt-8 lg:mt-10">Preparing voices</ScreenTitle>
           <p className="mt-5 text-[1.0625rem] text-muted-foreground lg:text-[1.3125rem]">{file}</p>
           <ol className="mt-12 flex w-76 flex-col gap-6 text-left lg:mt-14 lg:w-118.5 lg:gap-9">
@@ -204,7 +305,7 @@ function AddBookSteps() {
             })}
           </ol>
           <p className="mt-20 text-muted-foreground lg:mt-30 lg:text-xl">The next pages load as you listen.</p>
-          <TextAction onClick={() => setStep("details")} className="mt-8 lg:mt-15">
+          <TextAction onClick={() => { job.current?.abort(); job.current = null; setStep("details"); }} className="mt-8 lg:mt-15">
             Cancel
           </TextAction>
         </Screen>
@@ -216,8 +317,8 @@ function AddBookSteps() {
           <ScreenTitle className="mt-14 lg:mt-17 lg:text-[4.25rem]">Here’s your narrator</ScreenTitle>
           <Lead className="mt-7 lg:mt-10 lg:max-w-none lg:text-[1.5625rem]">New characters join the shelf as you meet them in the story.</Lead>
           <GroupPhoto members={["narrator"]} mood="idle" className="mt-16 w-66.5 text-[13rem] lg:mt-17 lg:w-180 lg:text-[20.7rem]" />
-          <p className="mt-8 text-[0.9375rem] text-muted-foreground lg:mt-12 lg:text-lg">Opening lines ready</p>
-          <MainAction onClick={() => router.push(`/listen/night-signal?language=${language}`)} className="mt-3 lg:max-w-70">
+          <p className="mt-8 text-[0.9375rem] text-muted-foreground lg:mt-12 lg:text-lg">Opening audio ready</p>
+          <MainAction onClick={() => router.push(`/listen/upload?id=${coverId}`)} className="mt-3 lg:max-w-70">
             Start listening
           </MainAction>
           <Meta className="mt-11">
@@ -239,7 +340,7 @@ function AddBookSteps() {
               </>
             }
           >
-            <Lead>Try an unlocked copy of the PDF or a clearer scan. You can also use EPUB, DOCX or TXT.</Lead>
+            <Lead>Try an unlocked PDF with selectable text. You can also use EPUB, DOCX or TXT.</Lead>
           </Notice>
         </Screen>
       );

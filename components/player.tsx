@@ -81,7 +81,8 @@ function PlayerScreen({ slug }: { slug: string }) {
   const [speed, setSpeed] = useState("1×");
   const [skipTo, setSkipTo] = useState("14:35");
   const requestedStep = address.get("step") as AskStep;
-  const [askStep] = useState<AskStep>(askSteps.includes(requestedStep) ? requestedStep : free ? "listening" : "permission");
+  const [askSession, setAskSession] = useState(0);
+  const [askStep] = useState<AskStep>(askSteps.includes(requestedStep) ? requestedStep : "start");
 
   // The last panel stays in place while it slides away.
   const panelOpen = panelViews.has(view);
@@ -105,6 +106,7 @@ function PlayerScreen({ slug }: { slug: string }) {
 
   const open = (next: PlayerView) => {
     setPlaying(false);
+    if (next === "ask") setAskSession((session) => session + 1);
     setView(next);
   };
   const resume = () => {
@@ -128,18 +130,21 @@ function PlayerScreen({ slug }: { slug: string }) {
   }, [waiting, view, nextLanguage]);
 
   const step = (by: 1 | -1) => {
+    if (view === "ask") close();
     if (by === 1 && index === book.scenes.length - 1) return open(slug === "night-signal" ? "chapter-end" : "finished");
     setIndex(Math.max(0, index + by));
   };
 
   const togglePlay = () => {
     const together = scene.lines.length > 1 && !scene.lines.some((line) => line.interrupted);
+    if (view === "ask") return replayLine();
     if (playing && together) return open("two-voices");
     setPlaying(!playing);
   };
 
   /** Move to the closest prepared scene, or ask before preparing more. */
   const seek = (position: number) => {
+    if (view === "ask") close();
     if (narration.seek) return setIndex(narration.seek(position));
     if (scene.readyTo && position > scene.heard + READY_AHEAD) {
       setSkipTo("14:35");
@@ -200,11 +205,6 @@ function PlayerScreen({ slug }: { slug: string }) {
   );
 
   switch (view) {
-    case "ask":
-      return (
-        <AskNarrator book={book} scene={scene} language={language} firstStep={askStep} onBack={replayLine} onMenu={() => open("menu")} />
-      );
-
     case "read-along":
       return <ReadAlong book={book} index={index} onClose={close} onReplay={replayLine} />;
 
@@ -314,7 +314,7 @@ function PlayerScreen({ slug }: { slug: string }) {
       : "";
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="story-player flex min-h-dvh flex-col" data-asking={view === "ask"}>
       <PlayerHeader
         book={book}
         scene={scene}
@@ -341,7 +341,7 @@ function PlayerScreen({ slug }: { slug: string }) {
           </div>
         </div>
 
-        <div className="mt-6 w-full max-w-310 px-2 lg:mt-1">
+        <div className="story-controls mt-6 w-full max-w-310 px-2 lg:mt-1">
           <p className="mb-2.5 h-5 text-center text-[0.9375rem] whitespace-pre-wrap text-muted-foreground lg:mb-4 lg:text-[1.0625rem]">{status}</p>
           <Timeline book={book} scene={scene} onSeek={seek} />
           <div className="mt-6 grid grid-cols-2 items-center gap-y-5 lg:mt-7 lg:grid-cols-[1fr_auto_1fr]">
@@ -386,20 +386,20 @@ function PlayerScreen({ slug }: { slug: string }) {
               {languages.find(({ code }) => code === language)!.name}
               <ChevronDownIcon className="size-4.5" />
             </Button>
-            <Button variant="sun" size="pill-sm" onClick={() => open("ask")} className="h-13.5 justify-self-end lg:col-start-3 lg:row-start-1">
-              <MessageCircleIcon />
-              Pause and ask
+            <Button variant={view === "ask" ? "ink" : "sun"} size="pill-sm" onClick={() => view === "ask" ? replayLine() : open("ask")} className="h-13.5 justify-self-end lg:col-start-3 lg:row-start-1">
+              {view === "ask" ? <><PlayIcon /> Back to story</> : <><MessageCircleIcon /> Pause and ask</>}
             </Button>
           </div>
         </div>
       </main>
+      <AskNarrator key={askSession} open={view === "ask"} book={book} scene={scene} language={language} firstStep={askStep} onBack={replayLine} onClose={close} />
       {panels}
     </div>
   );
 }
 
 type PlayerHeaderProps = {
-  book: Book;
+  book: Pick<Book, "title" | "shortTitle">;
   scene: Scene;
   closeHref: string;
   paused?: boolean;
@@ -407,7 +407,7 @@ type PlayerHeaderProps = {
   children: React.ReactNode;
 };
 
-function PlayerHeader({ book, scene, closeHref, paused, onTitle, children }: PlayerHeaderProps) {
+export function PlayerHeader({ book, scene, closeHref, paused, onTitle, children }: PlayerHeaderProps) {
   const router = useRouter();
   const name = (
     <>

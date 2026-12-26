@@ -60,6 +60,7 @@ export type CastId = keyof typeof cast;
 export type Line = {
   speaker: CastId;
   text: string;
+  spoken?: string;
   translations?: Partial<Record<Exclude<Language, "en">, string>>;
   /** The speaker was cut off, so the line is shown faded. */
   interrupted?: boolean;
