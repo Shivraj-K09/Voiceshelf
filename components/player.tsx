@@ -334,10 +334,10 @@ function PlayerScreen({ slug }: { slug: string }) {
       <main className="isolate mx-auto flex w-full max-w-448 grow flex-col items-center px-2.5 pb-6 lg:px-8 lg:pb-10">
         <div className={cn("flex w-full grow flex-col items-center gap-10 lg:gap-4", scene.bookFirst && "flex-col-reverse justify-end pt-8 lg:pt-12")}>
           <div className={cn("flex w-full justify-center px-3.5 pt-8 lg:pt-13", scene.onStage.length > 6 && "pt-4 lg:-mb-3 lg:pt-3")}>
-            <SpokenLines key={`${index}-${language}`} lines={scene.lines} language={language} />
+            <SpokenLines lines={scene.lines} language={language} />
           </div>
           <div className={cn("flex w-full justify-center", !scene.bookFirst && "mt-auto")}>
-            <Stage key={scene.onStage.length > 6 ? "crowd" : "shelf"} scene={scene} speaking={playing} />
+            <Stage scene={scene} speaking={playing} />
           </div>
         </div>
 

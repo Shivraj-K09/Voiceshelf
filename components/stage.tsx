@@ -132,7 +132,7 @@ export function Stage({ scene, speaking, members = cast }: { members?: typeof ca
         )}
         <AnimatePresence mode="wait" initial={false}>
           <m.div
-            key={crowd ? "crowd" : alone ? "narrator" : "cast"}
+            key={alone ? "narrator" : "cast"}
             initial={{ "--sink": "0%", "--cast": 1 }}
             animate={{ "--sink": "0%", "--cast": 1 }}
             exit={{ "--sink": "105%", "--cast": 0 }}
@@ -159,30 +159,33 @@ export function Stage({ scene, speaking, members = cast }: { members?: typeof ca
                       <m.li
                         key={id}
                         initial={crowd ? false : offStage}
-                        animate={crowd ? undefined : { flexGrow: 1, maxWidth: `${room}rem`, "--name": 1 }}
+                        animate={crowd ? { flexGrow: 0, maxWidth: "100%", "--name": 1 } : { flexGrow: 1, maxWidth: `${room}rem`, "--name": 1 }}
                         exit={crowd ? undefined : { ...offStage, transition: { ...move, delay: still ? 0 : 0.25, "--name": sink } }}
                         transition={move}
                         data-speaking={talking && speaking}
-                        className={cn("group/spot group/voice relative flex min-w-0 basis-0 flex-col items-center justify-end", crowd && talking && "rounded-xl pt-2 lg:rounded-4xl lg:pt-3")}
+                        className={cn("group/spot group/voice relative flex min-w-0 basis-0 flex-col items-center justify-end", crowd && "rounded-xl pt-2 lg:rounded-4xl lg:pt-3")}
                         style={crowd && talking ? { backgroundColor: tint } : undefined}
                       >
-                        {talking && !alone && !crowd && (
-                          <span className="flex justify-center" style={nameOpacity}>
-                            <SpeakingMark color={ink} />
-                          </span>
-                        )}
-                        <span
-                          className="block transition-[height] duration-500 ease-spring [clip-path:inset(-2rem_-2rem_0)]"
-                          style={{ height: `${height}em` }}
-                        >
-                          <span className="block h-full" style={{ translate: "0 var(--sink, 0%)" }}>
-                            <m.span
-                              className="block h-full animate-shelve"
-                              style={{ animationDelay: `${120 + index * 60}ms` }}
-                              exit={{ y: "105%", transition: sink }}
-                            >
-                              <Character kind={kind} color={color} mood={talking ? "talking" : "idle"} className="h-full" />
-                            </m.span>
+                        {/* Reserve the same space when the narrator takes over. */}
+                        <span className={cn("flex w-full shrink-0 flex-col items-center justify-end", crowd || alone ? "h-[1em]" : "h-[1.23em]")}>
+                          {talking && !alone && !crowd && (
+                            <span className="flex justify-center" style={nameOpacity}>
+                              <SpeakingMark color={ink} />
+                            </span>
+                          )}
+                          <span
+                            className="block transition-[height] duration-500 ease-spring [clip-path:inset(-2rem_-2rem_0)]"
+                            style={{ height: `${height}em` }}
+                          >
+                            <span className="block h-full" style={{ translate: "0 var(--sink, 0%)" }}>
+                              <m.span
+                                className="block h-full motion-safe:animate-shelve"
+                                style={{ animationDelay: `${120 + index * 60}ms` }}
+                                exit={{ y: "105%", transition: sink }}
+                              >
+                                <Character kind={kind} color={color} mood={talking ? "talking" : "idle"} className="h-full" />
+                              </m.span>
+                            </span>
                           </span>
                         </span>
                         <span className={cn("relative z-10 -mx-px h-1.75 w-[calc(100%+2px)] shrink-0 lg:h-2.75", crowd && "bg-foreground group-first/spot:rounded-l-full group-last/spot:rounded-r-full")} />

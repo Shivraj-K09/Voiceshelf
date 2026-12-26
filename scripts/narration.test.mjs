@@ -50,6 +50,16 @@ test("a conversation with narration never moves the shelf", () => {
   assert.equal(new Set(seen.slice(3)).size, 1);
 });
 
+test("narration and silent continuations keep the current cast until a scene break", () => {
+  const names = ["Narrator", "Mira", "Hale"];
+  const parts = [{speaker:"Mira", partner:"Hale"}, ...Array(30).fill({speaker:"Narrator"}),
+    ...Array(30).fill({speaker:"Mira", say:""}), {speaker:"Hale"}];
+  const passages = parts.map(() => ({source:"The rain kept falling."}));
+  assert.deepEqual(shelfAt(names, parts, passages, parts.length - 1), ["Mira", "Hale"]);
+  passages[30].heading = true;
+  assert.deepEqual(shelfAt(names, parts, passages, parts.length - 1), ["Hale"]);
+});
+
 test("people keep their order, leave after a long silence and at a new chapter", () => {
   const quiet = shelf(["Mira", "Hale", ...Array(30).fill("Hale"), "Mira"]);
   assert.equal(quiet[23], "Mira,Hale");
@@ -113,6 +123,11 @@ test("titles stand alone and long prose is cut after a sentence", () => {
 test("a sentence split by its tag is spoken in one breath", () => {
   const { parts, passages } = play("“Hi,” said Mira. “Don’t go,” said Mira, “not yet.” “Fine.”", ["Mira", "Mira", "Mira", "Hale"]);
   assert.deepEqual(direct(parts, passages).map(p => p.say), [undefined, undefined, "“Don’t go, not yet.”", "", "", undefined]);
+});
+
+test("a new sentence after the tag keeps its full stop", () => {
+  const { parts, passages } = play("“Hi,” said Mira. “One more,” said Mira. “Dad likes it.”", ["Mira", "Mira", "Mira"]);
+  assert.equal(direct(parts, passages)[2].say, "“One more. Dad likes it.”");
 });
 
 test("voices act the tags, and pauses follow the scene", () => {

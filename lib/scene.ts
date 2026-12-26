@@ -18,11 +18,16 @@ export const chapter = /^(?:chapter\s+\S+|\d+\.\s+\p{Lu}|(?:part|book)\s+[IVX\d]
  * Everyone on the shelf at a passage, in the order the story met them, so places never move while people talk.
  * Someone leaves after a long silence or when a new chapter starts. The narrator is there only when nobody else is.
  */
-export function shelfAt(names: string[], parts: { speaker: string; partner?: string }[], passages: Passage[], index: number) {
+export function shelfAt(names: string[], parts: { speaker: string; partner?: string; say?: string }[], passages: Passage[], index: number) {
   const present = new Set<string>();
-  for (let i = index; i >= 0 && i > index - 24; i--) {
+  // Narration and silent continuations are not turns in the conversation.
+  let turns = 0;
+  for (let i = index; i >= 0 && turns < 24; i--) {
     const part = parts[i];
-    for (const name of [part?.speaker, part?.partner]) if (name && name !== "Narrator") present.add(name);
+    if (part && part.say !== "" && (part.speaker !== "Narrator" || part.partner)) {
+      turns++;
+      for (const name of [part.speaker, part.partner]) if (name && name !== "Narrator") present.add(name);
+    }
     if (passages[i].heading || (part?.speaker === "Narrator" && chapter.test(passages[i].source))) break;
   }
   return present.size ? names.filter(name => present.has(name)) : ["Narrator"];
@@ -130,7 +135,9 @@ export function direct<T extends { speaker: string; text: string; say?: string }
     const [start, tag, rest] = directed.slice(i, i + 3);
     if (!spoken(i) || start.say !== undefined || tag.say !== "" || rest.say !== undefined || rest.speaker !== start.speaker ||
         !passages[i + 2].dialogue || !/[,;\u2014-]["'\u201d\u2019]$/.test(start.text)) continue;
-    directed[i] = { ...start, say: start.text.slice(0, -1) + " " + rest.text.replace(/^["'\u201c\u2018]/, "") };
+    // After "said Mira." the next words are a new sentence.
+    const spokenStart = start.text.slice(0, -1).replace(/,$/, /[.!?]$/.test(tag.text) ? "." : ",");
+    directed[i] = { ...start, say: spokenStart + " " + rest.text.replace(/^["'\u201c\u2018]/, "") };
     directed[i + 2] = { ...rest, say: "" };
   }
   return directed;

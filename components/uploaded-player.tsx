@@ -66,14 +66,22 @@ function makeStage(book: Narration, index: number) {
   return { members, scene };
 }
 
+// A saved position or a newly analysed batch can start on an omitted speech tag.
+function audible(parts: Narration["parts"], position: number, by: 1 | -1 = 1) {
+  while (position >= 0 && parts[position]?.say === "") position += by;
+  return Math.max(0, position);
+}
+
 function Performance({ record, initial }: { record: StoredBook; initial: Narration }) {
-  const [book, setBook] = useState(() => ({
-    ...initial,
-    parts: direct(initial.parts, initial.passages, initial.clips.length),
-    assignments: initial.assignments ?? restoreCast(initial.language, initial.names, initial.parts.slice(0, initial.clips.length)),
-  }));
+  const [book, setBook] = useState(() => {
+    const parts = direct(initial.parts, initial.passages, initial.clips.length);
+    return {
+      ...initial, parts, index: audible(parts, initial.index),
+      assignments: initial.assignments ?? restoreCast(initial.language, initial.names, initial.parts.slice(0, initial.clips.length)),
+    };
+  });
   const [savedOnly, setSavedOnly] = useState(useSearchParams().has("saved"));
-  const [playing, setPlaying] = useState(initial.index < initial.passages.length);
+  const [playing, setPlaying] = useState(book.index < book.passages.length);
   const [key, setKey] = useState(() => sessionKeys.get(record.id) ?? "");
   const [draft, setDraft] = useState("");
   const [visible, setVisible] = useState(false);
@@ -89,7 +97,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
   const audio = useRef<HTMLAudioElement>(null);
   const total = book.passages.length;
   const finished = book.index === total;
-  const index = Math.min(book.index, total - 1);
+  const index = finished ? audible(book.parts, total - 1, -1) : book.index;
   const clip = book.clips[index];
   const partnerClip = book.parts[index]?.partnerClip;
   const partnerAudio = useRef<HTMLAudioElement>(null);
@@ -114,7 +122,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
       persisted.current = next;
       pending.current = null;
       setStorageError("");
-      setBook(current => ({ ...next,index:current.index }));
+      setBook(current => ({ ...next, index: audible(next.parts, current.index) }));
     } catch (error) {
       setStorageError(storageMessage(error,"save the next passage"));
     } finally {
@@ -125,7 +133,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
   // Keep the current request alive across line changes. Only restart on new audio or a pause.
   const { clips, durations, passages, parts, names, language, assignments, registry } = book;
   const ahead = durations.slice(index + 1).reduce((sum, seconds) => sum + seconds, 0);
-  const prepare = !savedOnly && playing && !!key && !error && !storageError && !progressError && !saving && clips.length < total && ahead < 180;
+  const prepare = !finished && !savedOnly && playing && !!key && !error && !storageError && !progressError && !saving && clips.length < total && ahead < 180;
   useEffect(() => {
     if (!prepare) return;
     const controller = new AbortController();
@@ -166,22 +174,31 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
     return () => { active = false; };
   }, [playing, clip, partnerClip, finished, speed]);
 
+  function pause() {
+    clearTimeout(rest.current);
+    setPlaying(false);
+  }
+
+  function resume() {
+    if (finished) go(0);
+    else if (clip && audio.current?.ended && (!partnerClip || partnerAudio.current?.ended)) {
+      go(index + 1);
+      if (audible(book.parts, index + 1) === total) return;
+    }
+    setPlaying(true);
+  }
+
   function advance() {
+    if (!playing) return;
     if (!audio.current?.ended || (partnerClip && !partnerAudio.current?.ended)) return;
-    const next = audible(index + 1);
+    const next = audible(book.parts, index + 1);
     clearTimeout(rest.current);
     rest.current = setTimeout(() => go(next), beat(book.parts, book.passages, index, next) / speed);
   }
 
-  /** Lines the narrator leaves out have no sound, so move past them. */
-  function audible(position: number, by: 1 | -1 = 1) {
-    while (position > 0 && book.parts[position]?.say === "") position += by;
-    return position;
-  }
-
   function go(position: number, by: 1 | -1 = 1) {
     clearTimeout(rest.current);
-    position = audible(position, by);
+    position = audible(book.parts, position, by);
     if (position === total) setPlaying(false);
     if (position === index && clip) {
       audio.current!.currentTime = 0;
@@ -194,7 +211,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
   return <div className="story-player flex min-h-dvh flex-col">
     <PlayerHeader book={record} scene={scene} closeHref="/books" paused={!playing && !finished}>
       <button className="rounded-full bg-secondary px-4 py-3 font-bold" disabled={saving || !!storageError} aria-label="Cast library"
-        onClick={() => { setPlaying(false); setLibrary(true); }}>Cast<span className="hidden md:inline"> library</span></button>
+        onClick={() => { pause(); setLibrary(true); }}>Cast<span className="hidden md:inline"> library</span></button>
       <Link href="/books" className="hidden md:block rounded-full bg-secondary px-4 py-3 font-bold">My books</Link>
     </PlayerHeader>
     {library && <VoiceLibrary book={book} members={members} apiKey={key}
@@ -211,11 +228,11 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
       <audio ref={partnerAudio} onEnded={advance} />
       <div className="flex w-full justify-center px-3.5 py-8 lg:py-13">
         {clip && book.passages[index].heading ? <h2 key={index} className={cn(displayHeading, "animate-arrive py-6 text-center text-4xl text-balance lg:py-10 lg:text-[4.25rem]", "leading-[1.1]")}>{book.passages[index].source}</h2> :
-          clip ? <SpokenLines key={index} lines={scene.lines} language={language} members={members} /> :
+          clip ? <SpokenLines lines={scene.lines} language={language} members={members} /> :
           <p role="status">{!savedOnly && key && !error ? "Preparing the next voice…" : "You've reached the end of your saved audio."}</p>}
       </div>
       <div className="mt-auto flex w-full justify-center">
-        <Stage scene={scene} members={members} speaking={playing && !!clip} />
+        <Stage scene={scene} members={members} speaking={!finished && playing && !!clip} />
       </div>
       <div className="story-controls mt-8 w-full max-w-310 px-2 text-center">
         {storageError && <p role="alert">{storageError} <button className="underline" disabled={saving} onClick={() => pending.current && void persistAudio(pending.current)}>Retry save</button></p>}
@@ -235,10 +252,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
           disabled={clips.length < 2} value={index} onChange={e => go(Math.min(clips.length-1, Number(e.target.value)))} />
         <div className="mt-5 flex items-center justify-center gap-5">
           <button aria-label="Previous passage" disabled={!index} onClick={() => go(index-1, -1)}><SkipBackIcon /></button>
-          <Button className="size-16 rounded-full" aria-label={finished ? "Replay" : playing ? "Pause" : "Play"} onClick={() => {
-            if (finished) go(0);
-            setPlaying(!playing);
-          }}>{playing ? <PauseIcon /> : <PlayIcon />}</Button>
+          <Button className="size-16 rounded-full" aria-label={finished ? "Replay" : playing ? "Pause" : "Play"} onClick={playing && !finished ? pause : resume}>{playing && !finished ? <PauseIcon /> : <PlayIcon />}</Button>
           <button aria-label="Next passage" disabled={finished || !clip || index+1 === total} onClick={() => go(index+1)}><SkipForwardIcon /></button>
           <button aria-label="Playback speed" className="font-bold" onClick={() => setSpeed(speed >= 2 ? 0.75 : speed + 0.25)}>{speed}×</button>
         </div>
