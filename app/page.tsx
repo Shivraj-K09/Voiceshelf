@@ -50,7 +50,7 @@ const questions = [
     answer:
       "The sample plays without a key. For your own books, use a Sarvam API key. Sarvam charges your account for the audio you generate.",
   },
-  { question: "Which files can I add?", answer: "PDF, EPUB, DOCX and TXT. Scanned pages work too." },
+  { question: "Which files can I add?", answer: "PDF, EPUB, DOCX and TXT. A PDF needs text you can select, so scanned pages don't work yet." },
   { question: "Is my key saved?", answer: "No. Your key stays in this tab and is gone when you close it." },
   { question: "Are the voices real people?", answer: "No. Every voice is AI, made with Sarvam." },
 ];

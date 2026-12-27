@@ -1,7 +1,8 @@
+import { completed, type Heard } from "./story-record";
 import type { StoredBook } from "./cover";
 import type { Narration } from "./narration";
 
-type Row = Omit<StoredBook, "file" | "narration"> & {
+type Row = Omit<StoredBook, "file" | "narration" | "heard"> & {
   backend: "opfs" | "idb";
   revision: string;
   source: { name: string; type: string; lastModified: number };
@@ -59,8 +60,22 @@ function read<T>(store: string, key: IDBValidKey): Promise<T | undefined> {
   return transaction([store], "readonly", tx => tx.objectStore(store).get(key));
 }
 
-export function saveProgress(id: string, index: number) {
-  return transaction(["progress"], "readwrite", tx => tx.objectStore("progress").put(index, id));
+// A seek changes position only. Merge finished turns in the same transaction
+// so a second tab or a retry cannot erase previously heard ranges.
+export function saveProgress(id: string, index: number, finished: number[] = []) {
+  return transaction(["progress"], "readwrite", tx => {
+    const progress = tx.objectStore("progress");
+    const position = progress.put(index,id);
+    if (finished.length) {
+      const key = [id,"heard"];
+      const read = progress.get(key);
+      read.onsuccess = () => {
+        const ranges = finished.reduce<Heard>(completed,read.result ?? []);
+        progress.put(ranges,key);
+      };
+    }
+    return position;
+  });
 }
 
 function directoryName(id: string) { return "voiceshelf-" + encodeURIComponent(id); }
@@ -197,6 +212,7 @@ export function loadBook(id: string) {
       const parts = await Promise.all(narration.parts.map(async ({partnerClip,...line}) =>
         ({...line,partnerClip:partnerClip ? await files.get(partnerClip) : undefined})));
       revisions.set(clips,row.revision);
+      book.heard = await read<Heard>("progress",[id,"heard"]) ?? [];
       book.narration = {...narration,clips,parts,index:await read<number>("progress",id) ?? 0};
     }
     return book;
@@ -218,6 +234,7 @@ export function deleteBook(id: string) {
     await transaction(["books","progress","assets"],"readwrite",tx => {
       tx.objectStore("assets").delete(IDBKeyRange.bound([id],[id,[]]));
       tx.objectStore("progress").delete(id);
+      tx.objectStore("progress").delete([id,"heard"]);
       return tx.objectStore("books").delete(id);
     });
     if (root) await root.removeEntry(directoryName(id),{recursive:true});

@@ -37,7 +37,12 @@ test("age and personality affect casting, and later clues do not silently recast
   assert.equal(pick("Mia", "female", "child", "playful"), "nupur_en_kids");
   assert.equal(pick("Ben", "male", "older", "gentle"), "rustom_en_suspense");
   assert.equal(pick("Lee", "male", "older", "intense"), "varun_en_suspense");
-  assert.equal(pick("Jay", "male", "child", "playful"), "advait_hi_character");
+  const jay = pick("Jay", "male", "child", "playful");
+  const [age, tone] = voiceReview(jay, "en");
+  assert.ok(["child", "teen"].includes(age), "choose a youthful performance");
+  assert.equal(tone, "playful");
+  assert.equal(new Set(cast.map(a => actor(a.voice))).size, cast.length);
+  assert.equal(pick("Jay", "male", "adult", "calm"), jay);
   assert.equal(pick("Mia", "female", "adult", "bold"), "nupur_en_kids");
 });
 

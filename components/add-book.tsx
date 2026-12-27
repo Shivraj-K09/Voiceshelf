@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRightIcon, CheckIcon, FileTextIcon, KeyRoundIcon, LoaderCircleIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { cn } from "cn";
-import { extractStory, nextClip, sessionKeys, type Narration } from "@/lib/narration";
+import { extractStory, nextStep, sessionKeys, type Narration } from "@/lib/narration";
 import { extractCover, saveBook, savedEditions, type SavedEdition } from "@/lib/cover";
 import { Jacket, ShelfJacket } from "@/components/book-cover";
 import { GroupPhoto, KeyField, LanguageChoice, Lead, MainAction, Meta, Notice, Screen, ScreenTitle, TextAction } from "@/components/screen";
@@ -47,8 +47,9 @@ function AddBookSteps() {
   const artwork = useOriginal ? cover : undefined;
   const [story, setStory] = useState<Narration>();
   const [editions, setEditions] = useState<SavedEdition[]>([]);
-  const existing = editions.find(e => e.language === language);
-  const [pending, setPending] = useState<{id:string; narration:Narration} | null>(null);
+  const [stage, setStage] = useState(true);
+  const existing = editions.find(e => e.language === language && e.stage === stage);
+  const [pending, setPending] = useState<{id:string; narration:Narration; checkpoint?:Narration; unsaved?:boolean} | null>(null);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
 
@@ -76,7 +77,9 @@ function AddBookSteps() {
       if (current !== selection.current) return;
       setStory(parsed);
       setEditions(saved);
-      if (saved.length && !saved.some(e => e.language === language)) setLanguage(saved[0].language);
+      const prior = saved.find(e => e.language === language) ?? saved[0];
+      setStage(prior?.stage ?? true);
+      if (prior) setLanguage(prior.language);
       setCover(image);
     } catch {
       if (current === selection.current) setKeyError("Could not check My books. Enable browser storage and choose the file again.");
@@ -101,19 +104,37 @@ function AddBookSteps() {
       // Recheck inside the lock: a second tab may have finished while this
       // form was open. Never submit a paid request if storage is unavailable.
       await navigator.locks.request("voiceshelf.prepare", { signal }, async () => {
-        const saved = (await savedEditions(story)).find(e => e.language === language);
+        const saved = (await savedEditions(story)).find(e => e.language === language && e.stage === stage);
         signal.throwIfAborted();
-        if (saved) return openSaved(saved.id);
+        let checkpoint = pending?.id === coverId ? pending.checkpoint : undefined;
+        if (saved && !(saved.id === coverId && checkpoint)) return openSaved(saved.id);
         let narration = pending?.id === coverId ? pending.narration : undefined;
-        if (!narration || narration.language !== language) {
-          narration = { ...structuredClone(story), language };
+        if (!narration || narration.language !== language || narration.stage !== stage) {
+          checkpoint = undefined;
+          narration = { ...structuredClone(story), language, stage };
+        }
+        const record = { id: coverId, title, image: artwork, added: Date.now(), file: source };
+        if (!narration.clips.length) {
           phase = 1;
           setDone(1);
-          await nextClip(narration, key.trim(), signal, () => setDone(2));
-          setPending({id:coverId,narration});
+          let unsaved = pending?.narration === narration && pending.unsaved;
+          while (!narration.clips.length) {
+            if (!unsaved) await nextStep(narration, key.trim(), signal, () => setDone(2));
+            if (narration.clips.length) break;
+            unsaved = false;
+            signal.throwIfAborted();
+            phase = 2;
+            setPending({id:coverId,narration,checkpoint,unsaved:true});
+            await saveBook({ ...record, narration }, checkpoint);
+            checkpoint = narration;
+            narration = structuredClone(checkpoint);
+            setPending({id:coverId,narration,checkpoint});
+            phase = 1;
+          }
+          setPending({id:coverId,narration,checkpoint});
         }
         phase = 2;
-        await saveBook({ id: coverId, title, image: artwork, added: Date.now(), file: source, narration });
+        await saveBook({ ...record, narration }, checkpoint);
         signal.throwIfAborted();
         setPending(null);
         sessionKeys.set(coverId, key.trim());
@@ -258,12 +279,18 @@ function AddBookSteps() {
             )}
             <p className="mt-10 mb-4 text-lg font-bold lg:mt-14 lg:mb-3.5 lg:text-[1.375rem]">Listen in</p>
             <LanguageChoice value={language} onChange={setLanguage} />
+            <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl bg-secondary p-4 text-left">
+              <input type="checkbox" checked={stage} onChange={event => setStage(event.target.checked)} className="mt-1 size-5 shrink-0 accent-leaf" />
+              <span><strong>Adapt dialogue for the stage</strong>
+                <span className="mt-1 block text-sm">Rewrite scenes as conversations and shorten narration. This uses extra Sarvam credits. Turn off to keep the book’s wording.</span>
+              </span>
+            </label>
             {existing ? <div className="mt-8 rounded-2xl bg-secondary p-5" role="status">
               <p className="text-lg font-bold">Already in My books</p>
-              <p className="mt-2 break-words">Open {existing.title} with your saved voices and progress. Playing saved audio uses no credits.</p>
+              <p className="mt-2 break-words">{existing.hasAudio ? `Open ${existing.title} with your saved voices and progress. Playing saved audio uses no credits.` : "Your preparation is saved. Resume where you left off. Remaining steps use Sarvam credits."}</p>
               <Button type="submit" size="pill" className="mt-5 w-full">Open saved book</Button>
             </div> : !reading && <>
-            {editions.length > 0 && <p className="mt-6 text-leaf">This is a new listening language. Preparing it uses Sarvam credits.</p>}
+            {editions.length > 0 && <p className="mt-6 text-leaf">This version isn’t saved yet. Preparing it uses Sarvam credits.</p>}
             <div className="mt-11 mb-3 flex items-center justify-between lg:mt-12.5">
               <label htmlFor="sarvam-key" className="text-lg font-bold lg:text-[1.375rem]">
                 Sarvam API key
@@ -277,7 +304,7 @@ function AddBookSteps() {
               Your key is held in memory and sent through our server to Sarvam. Sarvam charges for processing and audio. We prepare about 3 minutes ahead.
             </p>
             <Button type="submit" disabled={!story} size="pill" className="mt-14 w-full lg:mt-19">
-              {pending?.id === coverId && pending.narration.language === language ? "Retry save" : "Prepare my book"}
+              {pending?.id === coverId && pending.narration.language === language && pending.narration.stage === stage ? pending.checkpoint && !pending.narration.clips.length ? "Resume preparation" : "Retry save" : "Prepare my book"}
             </Button>
             </>}
           </form>

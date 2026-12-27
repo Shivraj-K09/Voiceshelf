@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test scripts/scene.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveScene, sceneRequest } from "../lib/scene.ts";
+import { resolveScene, sceneRequest, vote } from "../lib/scene.ts";
 
 function run(sources, speakers, cast = [], memory = []) {
   const passages = sources.map(source => typeof source === "string" ? { source } : source);
@@ -99,4 +99,41 @@ test("a direct clarification returns to the other speaker", () => {
   const {output} = run(['"Someone is outside."','"Did you see him?"',"asked Alma.",'"Who?"'],
     ["Kai","Alma","","Alma"],[{name:"Kai",aliases:[]}],[{name:"Kai",aliases:[]}]);
   assert.equal(output[3].speaker,"Kai");
+});
+
+test("a grandparent keeps one voice whether the short or full name is proposed first", () => {
+  const people = [{name:"Rose",aliases:[]},{name:"Grandma Rose",aliases:["Rose"]}];
+  for (const cast of [people, [...people].reverse()]) {
+    const {output} = run(['Grandma Rose waved.', '"Hi!"', 'Rose laughed.', '"Hello!"'],
+      ["","Grandma Rose","","Rose"], cast);
+    assert.equal(output[1].speaker, output[3].speaker);
+    assert.notEqual(output[1].speaker, "Narrator");
+  }
+});
+
+test("one person under two labels is one voter's choice, not two", () => {
+  const people = (...cast) => cast.map(([name, ...aliases]) => ({ name, aliases }));
+  const answers = [
+    { cast: people(["Kabir", "Boy"], ["Leela"]), speakers: { 0: "Boy", 1: "Leela" } },
+    { cast: people(["Leela"]), speakers: { 0: "Leela", 1: "Leela" } },
+    { cast: people(["Kabir"], ["Leela"]), speakers: { 0: "Kabir", 1: "Kabir" } },
+  ];
+  assert.deepEqual(vote(answers, [0, 1]).speakers, { 0: "Kabir", 1: "Leela" });
+  // Two different boys in one story: do not guess which one was meant.
+  const two = [{ cast: people(["Kabir", "boy"], ["Arun", "boy"]), speakers: { 0: "boy" } }];
+  assert.equal(vote(two, [0]).speakers[0], "boy");
+});
+
+test("casting uses agreement across analyses and leaves tied evidence unresolved", () => {
+  const response = (age, tone, voiceHint) => ({
+    cast:[{name:"Robin",aliases:[],age,tone,voiceHint}], speakers:{0:"Robin"}
+  });
+  const first = response("adult","calm","male");
+  const other = response("teen","bold","female");
+  for (const answers of [[first,other,other],[other,other,first]]) {
+    const {cast} = vote(answers,[0]);
+    assert.ok(cast.every(p=>p.age==="teen" && p.tone==="bold" && p.voiceHint==="female"));
+  }
+  const tied = vote([first,other],[0]);
+  assert.ok(tied.cast.every(p=>p.age==="unknown" && p.tone==="neutral" && p.voiceHint==="unknown"));
 });

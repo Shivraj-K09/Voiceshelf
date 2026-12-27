@@ -5,6 +5,7 @@ import { storageMessage } from "@/lib/storage";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRightIcon, HeadphonesIcon } from "lucide-react";
 import { identity, rankedVoices, voiceLabel, type Assignment } from "@/lib/casting";
+import { delivery } from "@/lib/scene";
 import { measure, renderVoice, type Narration } from "@/lib/narration";
 import type { cast, CastId } from "@/lib/story";
 import { Panel } from "./panel";
@@ -37,11 +38,11 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
     URL.revokeObjectURL(url.current);
   }, []);
 
-  const met = new Set(book.parts.slice(0, Math.min(book.index + 1, book.clips.length)).flatMap(p => [p.speaker,p.partner]));
+  const met = new Set(book.parts.slice(0, Math.min(book.index + 1, book.clips.length)).flatMap(p => p.say === "" ? [] : [p.speaker,p.partner]));
   const used = new Set(book.assignments.map(a => identity(a.voice)));
   const options = selected ? [selected.voice, ...rankedVoices(book.language, selected, used)] : [];
   const voice = options.find(v => v === choice);
-  const lines = book.clips.flatMap((_, i) => selected && [book.parts[i].speaker,book.parts[i].partner].includes(selected.speaker) ? [i] : []);
+  const lines = book.clips.flatMap((_, i) => selected && book.parts[i].say !== "" && [book.parts[i].speaker,book.parts[i].partner].includes(selected.speaker) ? [i] : []);
   const first = lines[0];
   const changing = !!voice && voice !== selected?.voice;
   const key = draft.trim() || apiKey;
@@ -71,7 +72,7 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
         const isPartner = parts[i].partner === selected.speaker;
         let clip = changing ? previews.get(id) : isPartner ? parts[i].partnerClip : clips[i];
         if (!clip) {
-          clip = await renderVoice(book.language, key, voice, book.parts[i].text, signal);
+          clip = await renderVoice(book.language, key, voice, parts[i].say ?? parts[i].text, signal, delivery(parts, book.passages, i));
           signal.throwIfAborted();
           const generated = clip;
           setPreviews(previous => new Map(previous).set(id, generated));
@@ -89,6 +90,11 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
         const second = parts[i].partnerClip;
         durations[i] = Math.max(await measure(clips[i], parts[i].text), second ? await measure(second, parts[i].text) : 0);
         signal.throwIfAborted();
+      }
+      // A shared line may have only its second voice saved so far.
+      const partial = parts[clips.length];
+      if (changing && partial?.partner === selected.speaker && partial.partnerClip) {
+        parts[clips.length] = { ...partial, partnerClip: undefined };
       }
       const assignments = book.assignments.map(a => a === selected ? { ...a, voice } : a);
       setBusy("Saving…");
@@ -139,7 +145,7 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
       <button className="font-bold text-leaf" disabled={!!busy} onClick={() => {
         stop(); select(undefined); setMessage("");
       }}>← All voices</button>
-      <blockquote className="rounded-2xl bg-secondary p-5 font-story text-xl">{book.parts[first].text}</blockquote>
+      <blockquote className="rounded-2xl bg-secondary p-5 font-story text-xl">{book.parts[first].say ?? book.parts[first].text}</blockquote>
       <label className="block font-bold">Voice
         <select className="mt-2 block w-full rounded-xl border border-border bg-background p-3 font-normal"
           value={choice} disabled={!!busy} onChange={event => { stop(); choose(event.target.value); setMessage(""); }}>
