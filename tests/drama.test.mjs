@@ -89,7 +89,8 @@ for (const language of languageCodes)
     assert.equal(new Set(voices).size, 5);
     assert.ok(cast.slice(1).every((a) => a.pitch === 0 && a.tempo === 1));
     // A Hindi voice speaking English sounded very wrong.
-    for (const voice of voices) if (voice.includes("_")) assert.equal(voice.split("_")[1], language);
+    for (const voice of voices)
+      if (voice.includes("_")) assert.equal(voice.split("_")[1], language === "od" ? "or" : language);
     if (language === "en")
       assert.deepEqual([voices[0], voices[2], voices[4]], ["varun_en_suspense", "ishita_en_stories", "nupur_en_kids"]);
   });

@@ -3,20 +3,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { SlidingPill, pillOption } from "@/components/shared/screen";
-import { languages, type Language } from "@/lib/languages";
+import { books } from "@/lib/demo/demo-books";
+import { englishName, languages, type Language } from "@/lib/languages";
 
-const ORIGINAL = "You told me the last train had already gone.";
-
-const demo: Record<Language, { place: string; line: string }> = {
-  en: { place: "in English.", line: ORIGINAL },
-  hi: { place: "in Hindi.", line: "आपने तो कहा था कि आख़िरी ट्रेन जा चुकी है।" },
-  te: { place: "in Telugu.", line: "ఆఖరి రైలు వెళ్ళిపోయిందని చెప్పావు కదా." },
-};
+/** What Nora says in the free sample, so the home page and the sample never differ. */
+const nora = books["the-last-train"].scenes[3].lines[0];
 
 /** Home page section where Nora repeats one line in the chosen language. */
 export function LanguageDemo({ eyebrow, children }: { eyebrow: ReactNode; children: ReactNode }) {
   const [language, setLanguage] = useState<Language>("hi");
-  const { place, line } = demo[language];
+  const place = `in ${englishName(language)}.`;
+  const line = language === "en" ? nora.text : nora.translations?.[language];
   const chosen = languages.findIndex(({ code }) => code === language);
 
   // Nora moves her mouth for as long as the line would take.
@@ -41,7 +38,7 @@ export function LanguageDemo({ eyebrow, children }: { eyebrow: ReactNode; childr
           </span>
         </h2>
         <p className="mt-14 hidden text-[1.6875rem] leading-[1.3] font-medium lg:block">
-          Switch between English, Hindi and Telugu.
+          Choose from ten Indian languages and English.
           <br />
           Follow the original line while you listen.
         </p>
@@ -50,7 +47,7 @@ export function LanguageDemo({ eyebrow, children }: { eyebrow: ReactNode; childr
           aria-label="Language"
           className="relative isolate mx-auto mt-10 grid w-fit grid-cols-3 gap-1.75 lg:mx-0 lg:mt-16"
         >
-          <SlidingPill index={chosen} gap="0.4375rem" />
+          <SlidingPill index={chosen} count={languages.length} gap="0.4375rem" />
           {languages.map(({ code, name }) => (
             <button
               key={code}
@@ -89,7 +86,7 @@ export function LanguageDemo({ eyebrow, children }: { eyebrow: ReactNode; childr
           </svg>
         </p>
         <p className="mt-3 text-[0.9375rem] text-muted-foreground lg:mt-14 lg:font-story lg:text-[1.5625rem]">
-          {language === "en" ? "The original line" : `“${ORIGINAL}”`}
+          {language === "en" ? "The original line" : `“${nora.text}”`}
         </p>
         {children}
       </div>

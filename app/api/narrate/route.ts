@@ -413,6 +413,11 @@ async function writePlay(
 ) {
   const client = new SarvamAIClient({ apiSubscriptionKey: key });
   const spoken = englishName(language);
+  // The example and the book are often in English, and then the writer answered in English too. Said last, it is kept.
+  const inLanguage =
+    language === "en"
+      ? ""
+      : `\n\nNow write the play in ${spoken}. The listener understands only ${spoken}, so every word after a "|" in a speech is ${spoken} in ${spoken} letters, also when the scene above is in English. Only the names before the "|" and the first lines about the people stay as they are.`;
   const response = await client.chat.completionsV2(
     {
       model: "deepseekv4.1-flash-1214",
@@ -451,7 +456,7 @@ Rules:
         },
         {
           role: "user",
-          content: `People: ${JSON.stringify(people)}\n\nWhat the listener heard just before, never repeat it:\n${before.join("\n")}\n\nThe scene:\n${play}`,
+          content: `People: ${JSON.stringify(people)}\n\nWhat the listener heard just before, never repeat it:\n${before.join("\n")}\n\nThe scene:\n${play}${inLanguage}`,
         },
       ],
     },

@@ -17,7 +17,7 @@ Voiceshelf plays a book like a small stage play, in a language you like to liste
 ## Try it in one minute
 
 1. Open [tryvoiceshelf.vercel.app](https://tryvoiceshelf.vercel.app) and press **Hear a sample**. You don't need a key. For a real play with music, open [The Jungle Book](https://tryvoiceshelf.vercel.app/listen/the-jungle-book).
-2. Change the language to Hindi or Telugu while it plays.
+2. Change the language while it plays. Try Hindi, Tamil or Bengali.
 3. To hear your own book, press **Add your book**, choose a file and paste a [Sarvam API key](https://indus.sarvam.ai).
 
 | Your own book                                                            | The sample in Telugu                                   |
@@ -69,13 +69,12 @@ When you choose to hear every word, or a scene could not be written as a play, t
 
 | Feature                                          | Status                                                         |
 | ------------------------------------------------ | -------------------------------------------------------------- |
-| Free sample in English, Hindi and Telugu         | Works                                                          |
+| English and 10 Indian languages                  | Works                                                          |
 | Your own PDF, EPUB, DOCX or TXT with a full cast | Works                                                          |
 | Books and progress saved on your device          | Works                                                          |
 | Pause and ask, without spoilers                  | The screen is ready with sample answers. Real answers are next |
 | Asking by voice with Saaras                      | Planned                                                        |
 | Scanned books with Document AI                   | Planned                                                        |
-| Eight more Indian languages                      | Planned                                                        |
 
 ## Run it yourself
 
@@ -107,7 +106,7 @@ The sample's voices are saved in `public/audio`. To record them again, create `.
 SARVAM_API_KEY=your-key
 ```
 
-Then choose a language (`en`, `hi` or `te`) and, if you like, a line number:
+Then choose a language (`en`, `hi`, `te`, `ta`, `kn`, `ml`, `bn`, `mr`, `gu`, `pa` or `od`) and, if you like, a line number:
 
 ```bash
 bun scripts/make-sample-voices.ts hi 3

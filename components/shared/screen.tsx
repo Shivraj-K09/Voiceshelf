@@ -218,13 +218,18 @@ export function GroupPhoto({ members, mood = "talking", bow, className }: ShelfP
   );
 }
 
-/** The dark pill that slides to the chosen option. Put it first inside a `relative isolate` three-column grid. */
-export function SlidingPill({ index, gap }: { index: number; gap: string }) {
+/** The dark pill that slides to the chosen option. Put it first inside a `relative isolate` grid with three columns and rows of the same height. */
+export function SlidingPill({ index, count, gap }: { index: number; count: number; gap: string }) {
+  const rows = Math.ceil(count / 3);
   return (
     <span
       aria-hidden
-      className="absolute inset-y-0 left-0 -z-1 rounded-full bg-foreground transition-[translate] duration-400 ease-glide"
-      style={{ width: `calc((100% - 2 * ${gap}) / 3)`, translate: `calc(${index} * (100% + ${gap}))` }}
+      className="absolute top-0 left-0 -z-1 rounded-full bg-foreground transition-[translate] duration-400 ease-glide"
+      style={{
+        width: `calc((100% - 2 * ${gap}) / 3)`,
+        height: `calc((100% - ${rows - 1} * ${gap}) / ${rows})`,
+        translate: `calc(${index % 3} * (100% + ${gap})) calc(${Math.floor(index / 3)} * (100% + ${gap}))`,
+      }}
     />
   );
 }
@@ -238,7 +243,7 @@ type LanguageChoiceProps = { value: Language; onChange: (language: Language) => 
 export function LanguageChoice({ value, onChange }: LanguageChoiceProps) {
   return (
     <div role="group" aria-label="Listen in" className="relative isolate grid grid-cols-3 gap-2.25">
-      <SlidingPill index={languages.findIndex(({ code }) => code === value)} gap="0.5625rem" />
+      <SlidingPill index={languages.findIndex(({ code }) => code === value)} count={languages.length} gap="0.5625rem" />
       {languages.map(({ code, name }) => (
         <button
           key={code}

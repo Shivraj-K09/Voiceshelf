@@ -13,7 +13,7 @@ import { books, type CastId } from "../lib/demo/demo-books";
 import { languages, type Language } from "../lib/languages";
 
 const FOLDER = "public/audio/the-last-train";
-const TIMING = "lib/sample-timing.json";
+const TIMING = "lib/demo/sample-timing.json";
 
 type Part = { voice: Voice; pace?: number };
 
@@ -35,6 +35,54 @@ const parts: Record<Language, Partial<Record<CastId, Part>>> = {
     nora: { voice: "pooja_te_conversation" },
     hale: { voice: "tarun_te_narration", pace: 0.92 },
     stranger: { voice: "mukul_hi_suspense", pace: 0.88 },
+  },
+  ta: {
+    narrator: { voice: "gokul_ta_narration" },
+    nora: { voice: "nila_ta_customer" },
+    hale: { voice: "senthil_ta_documentary" },
+    stranger: { voice: "aravind_ta_suspense" },
+  },
+  kn: {
+    narrator: { voice: "chaitra_kn_narration" },
+    nora: { voice: "hamsa_kn_narration" },
+    hale: { voice: "prajwal_kn_narration" },
+    stranger: { voice: "chetan_kn_conversation" },
+  },
+  ml: {
+    narrator: { voice: "nimisha_ml_companion" },
+    nora: { voice: "anagha_ml_companion" },
+    hale: { voice: "sreejith_ml_customer" },
+    stranger: { voice: "midhun_ml_companion" },
+  },
+  bn: {
+    narrator: { voice: "rehan" },
+    nora: { voice: "roopa_bn_conversational" },
+    hale: { voice: "anand" },
+    stranger: { voice: "bimal_bn_suspense" },
+  },
+  mr: {
+    narrator: { voice: "rupali_mr_stories" },
+    nora: { voice: "ishita_mr_conversational" },
+    hale: { voice: "mukul_mr_stories" },
+    stranger: { voice: "soham_mr_narration" },
+  },
+  gu: {
+    narrator: { voice: "ratan" },
+    nora: { voice: "pooja_gu_conversational" },
+    hale: { voice: "bhavik_gu_conversation" },
+    stranger: { voice: "varun" },
+  },
+  pa: {
+    narrator: { voice: "roopa" },
+    nora: { voice: "suhani" },
+    hale: { voice: "harpreet_pa_narration" },
+    stranger: { voice: "anand_pa_conversation" },
+  },
+  od: {
+    narrator: { voice: "prasanta_or_documentary" },
+    nora: { voice: "barsha_or_stories" },
+    hale: { voice: "soumya_or_stories" },
+    stranger: { voice: "varun" },
   },
 };
 

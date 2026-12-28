@@ -125,9 +125,7 @@ export function PlayerPanels(props: PlayerPanelsProps) {
       return (
         <Panel open={open} title="Listen in" onClose={close} className="md:w-180">
           <p className="mt-4 pl-1.75 text-muted-foreground lg:mt-5 lg:text-[1.3125rem]">
-            {free
-              ? "All three languages are free for this sample."
-              : `Replay this line from its start at ${scene.from}.`}
+            {free ? "Every language is free for this sample." : `Replay this line from its start at ${scene.from}.`}
           </p>
           <ul className="stagger mt-8 grid gap-3.25 pb-10 lg:gap-4.75">
             {languages.map(({ code, name }) => (

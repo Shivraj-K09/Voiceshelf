@@ -1,6 +1,8 @@
 import { SarvamAIClient, type SarvamAI } from "sarvamai";
 
-export type Voice = SarvamAI.TextToSpeechSpeaker;
+/** Voices from December 2026. Sarvam plays them, but the types of this SDK version do not have them yet. */
+type NewVoice = `${string}_${"ta" | "kn" | "te" | "ml" | "or"}_${string}`;
+export type Voice = SarvamAI.TextToSpeechSpeaker | NewVoice;
 
 type SpeechRequest = {
   text: string;
@@ -27,7 +29,7 @@ export async function speak(
     {
       text,
       language_code: language,
-      speaker: voice,
+      speaker: voice as SarvamAI.TextToSpeechSpeaker,
       // Books saved earlier keep the model their voices belong to.
       model: voice.includes("_") ? "bulbul:v4-flash" : "bulbul:v3",
       pace,

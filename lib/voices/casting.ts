@@ -79,12 +79,20 @@ const byVoice = new Map(actors.map((a) => [a.voice, a]));
 
 /**
  * Who tells the story, and who to trust first. English lists the actors people have heard in a full scene and liked.
- * Others can drift between lines, so they only get a part when these are taken. Hindi and Telugu follow Sarvam's advice.
+ * Others can drift between lines, so they only get a part when these are taken. The other languages follow Sarvam's advice.
  */
 const languageCast: Record<Language, { narrator: Voice; trusted: Voice[] }> = {
   en: { narrator: "ratan", trusted: ["ratan", "ishita", "roopa", "ashutosh", "suhani"] },
   hi: { narrator: "shubh", trusted: ["shubh", "ashutosh", "priya", "suhani"] },
   te: { narrator: "shubh", trusted: ["shubh", "ratan", "neha", "priya"] },
+  ta: { narrator: "ratan", trusted: ["ratan", "rohan", "ishita", "ritu"] },
+  kn: { narrator: "shubh", trusted: ["shubh", "ratan", "neha", "ishita"] },
+  ml: { narrator: "shubh", trusted: ["shubh", "pooja"] },
+  bn: { narrator: "rehan", trusted: ["rehan", "roopa", "suhani"] },
+  mr: { narrator: "ratan", trusted: ["ratan", "priya", "ritu"] },
+  gu: { narrator: "ratan", trusted: ["ratan", "priya", "ritu"] },
+  pa: { narrator: "mani", trusted: ["mani", "roopa", "suhani"] },
+  od: { narrator: "shubh", trusted: ["shubh", "ritu", "pooja"] },
 };
 
 /** Books saved before Bulbul v3 keep their recorded voices, which have longer names such as "nupur_en_kids". */
@@ -92,7 +100,7 @@ const earlier = {
   en: ["shubh_en_audiobook", "nupur_en_kids", "rustom_en_suspense", "varun_en_suspense"],
   hi: ["shubh_hi_stories_mixed", "ritu_hi_kids", "ratan_hi_documentary", "ratan_hi_latenight"],
   te: ["kavitha_te_narration", "pooja_te_conversation", "tarun_te_narration", "mukul_hi_suspense"],
-} as const satisfies Record<Language, readonly Voice[]>;
+} as const satisfies Partial<Record<Language, readonly Voice[]>>;
 
 export const voices = actors.map((a) => a.voice);
 export const isVoice = (value: unknown): value is Voice =>
@@ -220,6 +228,62 @@ const styles: Record<Language, Style[]> = {
     style("tarun_te_narration", "male", 188, "ordinary brave loving"),
     style("kavitha_te_narration", "female", 261, "loving ordinary wise"),
     style("pooja_te_conversation", "female", 296, "clever funny brave scared"),
+    style("chiranjeevi_te_stories", "male", 124, "brave dangerous wise ordinary"),
+    style("venkat_te_narration", "male", 148, "ordinary loving wise"),
+    style("charan_te_companion", "male", 142, "loving scared funny"),
+    style("harika_te_stories_dramatic", "female", 242, "dangerous brave clever"),
+    style("lavanya_te_narration", "female", 209, "wise clever ordinary"),
+  ],
+  ta: [
+    style("aravind_ta_suspense", "male", 78, "dangerous"),
+    style("senthil_ta_documentary", "male", 115, "wise loving", "older"),
+    style("vijay_ta_narration", "male", 134, "ordinary brave loving"),
+    style("gokul_ta_narration", "male", 137, "clever funny scared"),
+    style("meenakshi_ta_narration", "female", 276, "loving ordinary brave wise"),
+    style("nila_ta_customer", "female", 240, "clever funny"),
+    style("thenmozhi_ta_customer", "female", 258, "scared ordinary"),
+  ],
+  kn: [
+    style("prajwal_kn_narration", "male", 137, "ordinary brave wise loving"),
+    style("chetan_kn_conversation", "male", 133, "clever dangerous funny"),
+    style("yashas_kn_sales", "male", 158, "scared funny"),
+    style("chaitra_kn_narration", "female", 212, "loving wise ordinary"),
+    style("suchitra_kn_narration", "female", 197, "dangerous clever brave"),
+    style("hamsa_kn_narration", "female", 229, "ordinary scared funny"),
+  ],
+  ml: [
+    style("midhun_ml_companion", "male", 115, "ordinary loving wise brave dangerous"),
+    style("sreejith_ml_customer", "male", 157, "clever funny scared"),
+    style("anagha_ml_companion", "female", 235, "loving ordinary scared funny"),
+    style("nimisha_ml_companion", "female", 183, "wise brave clever dangerous"),
+  ],
+  bn: [
+    style("bimal_bn_suspense", "male", 103, "dangerous wise"),
+    style("roopa_bn_conversational", "female", 222, "ordinary loving clever brave"),
+  ],
+  mr: [
+    style("soham_mr_narration", "male", 119, "wise ordinary dangerous"),
+    style("mukul_mr_stories", "male", 136, "brave loving clever"),
+    style("nilesh_mr_conversation", "male", 130, "ordinary funny scared"),
+    style("rupali_mr_stories", "female", 231, "loving wise brave"),
+    style("ishita_mr_conversational", "female", 240, "clever funny ordinary"),
+    style("neha_mr_narration", "female", 240, "dangerous scared"),
+    style("mrunal_mr_narration", "female", 242, "ordinary brave"),
+  ],
+  gu: [
+    style("bhavik_gu_conversation", "male", 136, "ordinary loving clever brave funny"),
+    style("pooja_gu_conversational", "female", 286, "ordinary loving clever funny scared"),
+  ],
+  pa: [
+    style("anand_pa_conversation", "male", 105, "ordinary dangerous brave"),
+    style("harpreet_pa_narration", "male", 122, "wise loving", "older"),
+  ],
+  od: [
+    style("soumya_or_stories", "male", 147, "ordinary brave clever funny"),
+    style("prasanta_or_documentary", "male", 173, "wise loving", "older"),
+    style("niranjan_or_companion", "male", 156, "loving scared"),
+    style("barsha_or_stories", "female", 273, "ordinary brave clever funny"),
+    style("rashmita_or_companion", "female", 279, "loving scared"),
   ],
 };
 const heights = new Map([...actors, ...Object.values(styles).flat()].map((a) => [a.voice, a.pitch]));
@@ -264,13 +328,17 @@ export function ageTempo(person: Profile) {
   return years >= 60 ? 0.9 : years <= 11 ? 1.03 : 1;
 }
 
+/** Sarvam writes Odia as "od" in requests and as "or" in the names of voices. */
+const speaks = (voice: Voice, language: Language) => voice.split("_")[1] === (language === "od" ? "or" : language);
+
 /** The best voices for a person, best first. An actor who already has a part is left out. */
 export function rankedVoices(language: Language, person: Profile, used: Set<string>): Voice[] {
   const years = person.years ?? typical[person.age ?? "unknown"];
   const first = special
     .filter(({ voice, gender, from, until }) => {
       const fits = !gender || !person.voiceHint || person.voiceHint === "unknown" || person.voiceHint === gender;
-      return years >= from && years <= until && fits && !used.has(identity(voice));
+      // They were only tried in the first three languages. Elsewhere they would speak with an accent.
+      return language in earlier && years >= from && years <= until && fits && !used.has(identity(voice));
     })
     .map((s) => s.voice);
   const rest = actors
@@ -314,10 +382,12 @@ export function initialCast(language: Language): Assignment[] {
 }
 
 export function restoreCast(language: Language, names: string[], recorded: { speaker: string }[]) {
-  const assignments: Assignment[] = [{ speaker: "Narrator", voice: earlier[language][0] }];
+  if (!(language in earlier)) return initialCast(language);
+  const old = earlier[language as keyof typeof earlier];
+  const assignments: Assignment[] = [{ speaker: "Narrator", voice: old[0] }];
   const heard = new Set(recorded.map((part) => part.speaker));
   names.slice(1).forEach((speaker, index) => {
-    if (heard.has(speaker)) assignments.push({ speaker, voice: earlier[language][1 + (index % 3)] });
+    if (heard.has(speaker)) assignments.push({ speaker, voice: old[1 + (index % 3)] });
   });
   return assignments;
 }
@@ -338,7 +408,7 @@ export function assignVoice(
   // In a play the words carry the feeling, so the voice keeps its own speed and height.
   const acted = !!profile.kind;
   const measured = rankedVoices(language, preferences, used).filter(
-    (name) => !acted || !name.includes("_") || name.split("_")[1] === language,
+    (name) => !acted || !name.includes("_") || speaks(name, language),
   );
   let voice = (acted ? styleVoices(language, preferences, assignments)[0] : undefined) ?? measured[0];
   if (!voice) {
