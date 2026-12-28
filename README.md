@@ -31,7 +31,7 @@ Sarvam does the main work: it understands the story and speaks it.
 | Product | What it does | Where |
 |---|---|---|
 | **Sarvam 105B** | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
-| **Bulbul v4 Flash** | Speaks every line, with a different voice for the narrator and each main character. | [`lib/sarvam.ts`](lib/sarvam.ts) |
+| **Bulbul v3** | Speaks every line of your book, with a different voice for the narrator and each character. The free sample was recorded with Bulbul v4 Flash. | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts) |
 
 ```mermaid
 flowchart LR
@@ -43,12 +43,17 @@ flowchart LR
     F --> G[Player and shelf]
 ```
 
+**From a long book to a 30-minute play**
+
+A film does not show every page, and neither does Voiceshelf. Sarvam 105B first reads the whole book, all parts at the same time. It notes who the people are, how old they are and how they talk, and how much each scene matters. A story editor then chooses the scenes that tell the main story from beginning to end, and the narrator bridges the gaps. You hear the first 3 minutes for about ₹10, and then decide. A full 30-minute play costs about ₹80. Reading every word of a 1,000-page book aloud would cost about ₹5,000.
+
 **What makes it sound like a play**
 
 - **Finding the speaker.** 105B answers in a strict format, three times at once, and the app keeps what most answers agree on. On a 112-line test story, it found the right speaker for about 94 to 96% of the lines.
 - **A quiet narrator.** The narrator skips "said Mira", because you can already hear Mira.
-- **Acting the words.** Whispers are softer and shouts are louder. A sentence split by "she said" is spoken in one breath.
-- **Using few credits.** The app prepares about three minutes ahead, never the whole book at once. Saved audio plays again for free.
+- **Pauses that mean something.** People answer in about a fifth of a second, so characters do too. Someone who hides, refuses or is hurt waits longer. Anger answers at once. Two long pauses never follow each other.
+- **Feelings in the voice.** Joy and fear are quicker and higher, sadness is slower, softer and lower, and a whisper stays a whisper. The changes are small, so each character still sounds like the same person.
+- **Using few credits.** Nearly all the cost is the voices, so the app thinks a lot and speaks little. It prepares about one minute ahead and stops to ask before it spends more. Saved audio plays again for free.
 
 ## What works today
 
@@ -78,7 +83,7 @@ Open [http://localhost:3000](http://localhost:3000). No setup is needed: you pas
 Run the checks:
 
 ```bash
-bun test scripts
+bun run test
 bun run lint
 bun run build
 ```
@@ -102,14 +107,35 @@ bun scripts/make-sample-voices.ts hi 3
 
 ## Where things are
 
-| Path | What it holds |
-|---|---|
-| [`lib/scene.ts`](lib/scene.ts) | The story rules: who is speaking, who is on the shelf, what the narrator skips |
-| [`lib/casting.ts`](lib/casting.ts) | Matching voices to characters |
-| [`lib/narration.ts`](lib/narration.ts) | Reading files and preparing audio |
-| [`lib/storage.ts`](lib/storage.ts) | Saving books on the device |
-| [`components/stage.tsx`](components/stage.tsx) | The shelf and its characters |
-| [`scripts/`](scripts) | Tests, and the sample voice recorder |
+```text
+app/                 Pages, and one API route that talks to Sarvam
+components/
+  home/              The landing page
+  books/             Add a book, My books, covers
+  player/            The stage, the controls, the voices panel, pause and ask
+  shared/            Characters, logo and page parts used everywhere
+  ui/                shadcn/ui
+lib/
+  languages.ts       Every language the app can play, in one list
+  books/             Read a file, cut it into passages, save it on the device
+  play/              Turn a book into a play (see below)
+  voices/            Sarvam speech, choosing a voice, timing the audio
+  demo/              The free sample and the example books
+tests/               One test file for each part of lib/
+scripts/             Records the voices of the free sample
+```
+
+**How a book becomes a play**, in order. All of these are in [`lib/play/`](lib/play).
+
+| Step | File | What it does |
+|---|---|---|
+| 0 | `whole-book.ts` | Reads the whole book, notes the people and the main story, and chooses scenes for the length you pick |
+| 1 | `people.ts`, `speakers.ts` | Finds who is in the story and who says each line |
+| 2 | `memory.ts`, `story-record.ts` | Remembers what happened, who knows it and what was heard |
+| 3 | `plan-and-turns.ts` | Plans the scene, and lets lines join, split and interrupt |
+| 4 | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book |
+| 5 | `direction.ts`, `narrator.ts` | Decides how each line sounds and what the narrator reads |
+| | `prepare.ts` | Runs the steps, saves after each one and makes the audio |
 
 ## Privacy
 

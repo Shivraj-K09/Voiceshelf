@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Player } from "@/components/player";
-import { books } from "@/lib/story";
+import { Player } from "@/components/player/demo-player";
+import { books } from "@/lib/demo/demo-books";
 
 type Props = PageProps<"/listen/[book]">;
 

@@ -1,12 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Bricolage_Grotesque,
-  Caveat,
-  DM_Sans,
-  Hind,
-  Hind_Guntur,
-  Lora,
-} from "next/font/google";
+import { Bricolage_Grotesque, Caveat, DM_Sans, Hind, Hind_Guntur, Lora } from "next/font/google";
 import "./globals.css";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
@@ -31,15 +24,18 @@ const fonts = [dmSans, bricolage, lora, caveat, hind, hindGuntur];
 export const metadata: Metadata = {
   metadataBase: new URL("https://tryvoiceshelf.vercel.app"),
   title: { default: "Voiceshelf: press play on any book", template: "%s | Voiceshelf" },
-  description:
-    "Give every character a voice. Listen in your language, and pause to ask questions without spoilers.",
+  description: "Give every character a voice. Listen in your language, and pause to ask questions without spoilers.",
 };
 
 export const viewport: Viewport = { themeColor: "#fffcf5" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${fonts.map((font) => font.variable).join(" ")} antialiased`}>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${fonts.map((font) => font.variable).join(" ")} antialiased`}
+    >
       {/* Browser extensions add classes to body before React loads. */}
       <body suppressHydrationWarning>{children}</body>
     </html>

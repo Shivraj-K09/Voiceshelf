@@ -247,11 +247,19 @@
   border-radius: 2rem 2rem 0 0;
   opacity: 0;
   transform: translateY(100%);
-  transition: transform 320ms var(--ease-glide), opacity 220ms ease, display 320ms allow-discrete, overlay 320ms allow-discrete;
+  transition:
+    transform 320ms var(--ease-glide),
+    opacity 220ms ease,
+    display 320ms allow-discrete,
+    overlay 320ms allow-discrete;
 }
-.narrator-panel::backdrop { background: transparent; }
+.narrator-panel::backdrop {
+  background: transparent;
+}
 @media (width >= 64rem) {
-  .story-player[data-asking=true] { padding-right: 35rem; }
+  .story-player[data-asking="true"] {
+    padding-right: 35rem;
+  }
   .narrator-panel {
     inset: 1.5rem 1.5rem 1.5rem auto;
     height: auto;
@@ -262,25 +270,44 @@
     background: #ebf3e8;
     transform: translateX(110%);
   }
-
 }
 @media (width < 64rem) {
-  .story-player[data-asking=true] {
+  .story-player[data-asking="true"] {
     min-height: calc(100dvh - min(23rem, 55dvh));
     padding-bottom: min(23rem, 55dvh);
     height: 100dvh;
     overflow-y: auto;
   }
-  .story-player[data-asking=true] main { padding-bottom: .5rem; }
-  .story-player[data-asking=true] main > :first-child { gap: .5rem; padding-top: 0; }
-  .story-player[data-asking=true] main > :first-child > :first-child { padding-top: .5rem; }
-  .story-player[data-asking=true] .stagger p { font-size: 1rem; margin-top: .4rem; }
-  .story-player[data-asking=true] .story-controls { margin-top: .5rem; }
-  .story-player[data-asking=true] .story-controls > :is(p, :last-child) { display: none; }
+  .story-player[data-asking="true"] main {
+    padding-bottom: 0.5rem;
+  }
+  .story-player[data-asking="true"] main > :first-child {
+    gap: 0.5rem;
+    padding-top: 0;
+  }
+  .story-player[data-asking="true"] main > :first-child > :first-child {
+    padding-top: 0.5rem;
+  }
+  .story-player[data-asking="true"] .stagger p {
+    font-size: 1rem;
+    margin-top: 0.4rem;
+  }
+  .story-player[data-asking="true"] .story-controls {
+    margin-top: 0.5rem;
+  }
+  .story-player[data-asking="true"] .story-controls > :is(p, :last-child) {
+    display: none;
+  }
 
-  .narrator-panel:has(input:focus) { height: min(11rem, 85dvh); }
-  .narrator-panel:has(input:focus) .narrator-body { display: none; }
-  .narrator-panel:has(input:focus) footer > div { display: none; }
+  .narrator-panel:has(input:focus) {
+    height: min(11rem, 85dvh);
+  }
+  .narrator-panel:has(input:focus) .narrator-body {
+    display: none;
+  }
+  .narrator-panel:has(input:focus) footer > div {
+    display: none;
+  }
 }
 .narrator-panel[open] {
   opacity: 1;
@@ -289,6 +316,8 @@
   @starting-style {
     opacity: 0;
     transform: translateY(100%);
-    @media (width >= 64rem) { transform: translateX(110%); }
+    @media (width >= 64rem) {
+      transform: translateX(110%);
+    }
   }
 }

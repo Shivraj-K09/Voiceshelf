@@ -8,8 +8,9 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { speak, type Voice } from "../lib/sarvam";
-import { books, languages, type CastId, type Language } from "../lib/story";
+import { speak, type Voice } from "../lib/voices/sarvam";
+import { books, type CastId } from "../lib/demo/demo-books";
+import { languages, type Language } from "../lib/languages";
 
 const FOLDER = "public/audio/the-last-train";
 const TIMING = "lib/sample-timing.json";
@@ -39,7 +40,8 @@ const parts: Record<Language, Partial<Record<CastId, Part>>> = {
 
 /** Length in seconds, from the bit rate of the first MP3 frame. The clips have a constant bit rate. */
 function duration(mp3: Buffer) {
-  const start = mp3.toString("latin1", 0, 3) === "ID3" ? 10 + mp3.subarray(6, 10).reduce((size, byte) => (size << 7) | byte, 0) : 0;
+  const start =
+    mp3.toString("latin1", 0, 3) === "ID3" ? 10 + mp3.subarray(6, 10).reduce((size, byte) => (size << 7) | byte, 0) : 0;
   const newer = (mp3[start + 1] & 0x08) !== 0; // MPEG 1 rather than MPEG 2
   const rates = newer
     ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]

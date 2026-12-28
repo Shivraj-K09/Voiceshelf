@@ -1,6 +1,10 @@
 import { Suspense } from "react";
-import { UploadedPlayer } from "@/components/uploaded-player";
+import { UploadedPlayer } from "@/components/player/book-player";
 
 export default function Page() {
-  return <Suspense><UploadedPlayer /></Suspense>;
+  return (
+    <Suspense>
+      <UploadedPlayer />
+    </Suspense>
+  );
 }

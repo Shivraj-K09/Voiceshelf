@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpIcon, PlusIcon } from "lucide-react";
-import { Spine, Spines, type Book } from "@/components/book-cover";
-import { Character } from "@/components/character";
-import { Hero } from "@/components/hero";
-import { LanguageDemo } from "@/components/language-demo";
-import { Logo } from "@/components/logo";
-import { FollowingEyes, Reveal } from "@/components/page-motion";
-import { SiteHeader } from "@/components/site-header";
+import { Spine, Spines, type Book } from "@/components/books/book-cover";
+import { Character } from "@/components/shared/character";
+import { Hero } from "@/components/home/hero";
+import { LanguageDemo } from "@/components/home/language-demo";
+import { Logo } from "@/components/shared/logo";
+import { FollowingEyes, Reveal } from "@/components/home/page-motion";
+import { SiteHeader } from "@/components/home/site-header";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { buttonVariants } from "@/components/ui/button";
 import { cn, displayHeading } from "@/lib/utils";
@@ -50,7 +50,10 @@ const questions = [
     answer:
       "The sample plays without a key. For your own books, use a Sarvam API key. Sarvam charges your account for the audio you generate.",
   },
-  { question: "Which files can I add?", answer: "PDF, EPUB, DOCX and TXT. A PDF needs text you can select, so scanned pages don't work yet." },
+  {
+    question: "Which files can I add?",
+    answer: "PDF, EPUB, DOCX and TXT. A PDF needs text you can select, so scanned pages don't work yet.",
+  },
   { question: "Is my key saved?", answer: "No. Your key stays in this tab and is gone when you close it." },
   { question: "Are the voices real people?", answer: "No. Every voice is AI, made with Sarvam." },
 ];
@@ -102,17 +105,25 @@ function MeetTheCast() {
 
       <div className="mx-auto w-full max-w-192.5 text-[0.62rem] md:text-base">
         <div className="mx-[1.8em] flex flex-col rounded-t-3xl border-2 border-b-0 border-foreground bg-card px-[2.9em] pt-[4em] shadow-[1.2rem_1rem_0_#f2ebd9] max-md:mx-2.25 max-md:px-6 max-md:pt-7 max-md:shadow-none">
-          <h3 className="text-center font-story text-2xl font-bold tracking-tight lg:text-[2.625rem]">The Last Train</h3>
+          <h3 className="text-center font-story text-2xl font-bold tracking-tight lg:text-[2.625rem]">
+            The Last Train
+          </h3>
           <div className="mt-5 font-story text-[1.0625rem] font-medium lg:mt-14 lg:text-[1.4375rem] lg:leading-[1.3]">
             <p className="max-md:hidden">
               Nora reached the station a little after midnight. <br className="max-lg:hidden" />
               Her father was sitting alone on the bench.
             </p>
             <div className="relative mt-8 flex flex-col items-center gap-5 md:items-start lg:mt-10 lg:gap-6">
-              <p className={cn(quote, "bg-[linear-gradient(var(--color-sky),var(--color-sky))] delay-200")}>“You should be asleep.”</p>
-              <p className={cn(quote, "bg-[linear-gradient(#ffd3c4,#ffd3c4)] delay-700 max-md:hidden")}>“You told me the last train had already gone.”</p>
+              <p className={cn(quote, "bg-[linear-gradient(var(--color-sky),var(--color-sky))] delay-200")}>
+                “You should be asleep.”
+              </p>
+              <p className={cn(quote, "bg-[linear-gradient(#ffd3c4,#ffd3c4)] delay-700 max-md:hidden")}>
+                “You told me the last train had already gone.”
+              </p>
               <span aria-hidden className="absolute -top-14 -right-4 hidden text-cobalt lg:block">
-                <span className="ml-24 block w-fit rotate-8 font-hand text-4xl leading-none tracking-normal transition delay-1000 duration-500 waiting:opacity-0">Mr Hale</span>
+                <span className="ml-24 block w-fit rotate-8 font-hand text-4xl leading-none tracking-normal transition delay-1000 duration-500 waiting:opacity-0">
+                  Mr Hale
+                </span>
                 <svg viewBox="0 0 210 74" className="w-52.5">
                   <path
                     d="M197 4q-30 65-191 52m0 0l21-15m-21 15l21 15"
@@ -144,7 +155,12 @@ function PauseAndAsk() {
   const speak = "origin-bottom-left transition duration-500 ease-spring waiting:scale-50 waiting:opacity-0";
   return (
     <Reveal id="ask" className="scroll-mt-8 bg-butter">
-      <svg viewBox="0 0 1920 80" preserveAspectRatio="none" className="hidden h-20 w-full bg-background text-butter md:block" aria-hidden>
+      <svg
+        viewBox="0 0 1920 80"
+        preserveAspectRatio="none"
+        className="hidden h-20 w-full bg-background text-butter md:block"
+        aria-hidden
+      >
         <path d="M0 67q398-99 914-28t1006-19v62H0z" fill="currentColor" />
       </svg>
       <div className="grid text-center max-lg:pt-14 lg:grid-cols-[970fr_950fr] lg:text-left">
@@ -197,7 +213,9 @@ function GoodToKnow() {
   return (
     <section id="faq" className="mx-auto max-w-[106rem] scroll-mt-8 px-5.5 lg:px-8">
       <div className="grid gap-9 lg:grid-cols-[44.6rem_1fr] lg:gap-0 lg:border-t-2 lg:pt-23.5">
-        <h2 className={cn("text-center text-4xl md:text-5xl lg:text-left lg:text-[4.8125rem]", displayHeading)}>Good to know</h2>
+        <h2 className={cn("text-center text-4xl md:text-5xl lg:text-left lg:text-[4.8125rem]", displayHeading)}>
+          Good to know
+        </h2>
         <Accordion defaultValue={[questions[0].question]} className="max-lg:border-t">
           {questions.map(({ question, answer }) => (
             <AccordionItem key={question} value={question} className="border-b border-[#c9c5ba]">
@@ -218,7 +236,9 @@ function GoodToKnow() {
 function YourBookGoesHere() {
   return (
     <Reveal className="overflow-x-clip pt-20 lg:pt-40">
-      <h2 className={cn("text-center text-[2rem] md:text-6xl lg:text-[5.5625rem]", displayHeading)}>Your book goes here.</h2>
+      <h2 className={cn("text-center text-[2rem] md:text-6xl lg:text-[5.5625rem]", displayHeading)}>
+        Your book goes here.
+      </h2>
       <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-end gap-[0.6em] border-b-6 border-foreground text-[0.558rem] md:mt-12 md:text-[0.75rem] lg:mt-23 lg:border-b-12 lg:text-base">
         <div className="flex min-w-0 items-end justify-end gap-[1em]">
           <Spines books={endLeft} className="justify-end max-md:hidden" />
