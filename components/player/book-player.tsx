@@ -18,7 +18,8 @@ import { cast, type CastId, type Scene } from "@/lib/demo/demo-books";
 import type { CharacterKind } from "@/components/shared/character";
 import { AskNarrator, type Prepared } from "./ask-narrator";
 import { PlayerHeader } from "./demo-player";
-import { SpokenLines, Stage } from "./stage";
+import { Stage } from "./stage";
+import { TranslatedLines } from "./translated-lines";
 import { KeyField } from "@/components/shared/screen";
 import { useMusic } from "./use-music";
 import { VoiceLibrary } from "./voice-library";
@@ -504,6 +505,16 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     setBook((current) => ({ ...current, index: position }));
   }
 
+  const keepKey = (value: string) => {
+    sessionKeys.set(record.id, value);
+    setKey(value);
+  };
+  const talking = parts[index]?.speaker;
+  const gender = [
+    assignments.find(({ speaker }) => speaker === talking)?.voiceHint,
+    registry?.find(({ name }) => name === talking)?.voiceHint,
+  ].find((hint) => hint === "male" || hint === "female");
+
   const closeAsk = () => setAsking((current) => ({ ...current, open: false }));
   const told = asking.session ? listenerHistory(book, asking.heard, clips.length) : [];
   // Everything up to this line, also what was skipped. Nothing that comes after it.
@@ -560,10 +571,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
           book={book}
           members={members}
           apiKey={key}
-          onKey={(value) => {
-            sessionKeys.set(record.id, value);
-            setKey(value);
-          }}
+          onKey={keepKey}
           close={() => setLibrary(false)}
           commit={async (next) => {
             await saveBook({ ...record, narration: next }, persisted.current);
@@ -589,7 +597,15 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
               {book.passages[index].source}
             </h2>
           ) : clip ? (
-            <SpokenLines lines={scene.lines} language={language} members={members} />
+            <TranslatedLines
+              lines={scene.lines}
+              language={language}
+              members={members}
+              gender={gender}
+              apiKey={key}
+              onKey={keepKey}
+              onPause={pause}
+            />
           ) : waiting ? (
             <section role="status" className="animate-arrive flex max-w-140 flex-col items-center py-6 text-center">
               <h2 className={cn(displayHeading, "text-4xl lg:text-[3.5rem]", "leading-[1.05]")}>Do you like it?</h2>
@@ -782,10 +798,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
         voice={(assignments[0] ?? initialCast(language)[0]).voice}
         prepared={questions}
         apiKey={key}
-        onKey={(value) => {
-          sessionKeys.set(record.id, value);
-          setKey(value);
-        }}
+        onKey={keepKey}
         onBack={() => {
           closeAsk();
           resume();

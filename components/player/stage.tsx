@@ -36,11 +36,15 @@ export function SpokenLines({
   lines,
   language,
   members = cast,
+  onTap,
 }: {
   members?: typeof cast;
   lines: Line[];
   language: Language;
+  /** A shortcut for the button under the words, which also works with a keyboard. */
+  onTap?: () => void;
 }) {
+  const tappable = onTap && "cursor-pointer";
   if (lines.length > 1) {
     return (
       <div className="stagger w-full max-w-263.5 divide-y text-left">
@@ -50,8 +54,10 @@ export function SpokenLines({
             <div key={line.speaker} className="py-4 first:pt-0 lg:py-5.5">
               <SpeakerName members={members} line={line} className="text-base lg:text-[1.375rem]" />
               <p
+                onClick={onTap}
                 lang={translated ? language : undefined}
                 className={cn(
+                  tappable,
                   "mt-2 font-story text-[1.3125rem] font-medium md:text-3xl lg:mt-2.5 lg:text-[2.4375rem]",
                   "leading-[1.29]",
                   line.interrupted && "text-muted-foreground",
@@ -73,8 +79,10 @@ export function SpokenLines({
     <div className="stagger flex w-full max-w-376 flex-col items-center text-center">
       <SpeakerName members={members} line={line} className="justify-center text-lg lg:text-[1.5625rem]" />
       <p
+        onClick={onTap}
         lang={translated ? language : undefined}
         className={cn(
+          tappable,
           "mt-6 font-story text-[1.5625rem] font-medium text-balance md:text-4xl lg:mt-8",
           translated ? "lg:text-[2.6rem]" : "lg:text-[3.0625rem]",
           "leading-[1.29]",

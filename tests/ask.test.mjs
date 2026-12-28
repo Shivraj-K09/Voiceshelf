@@ -41,6 +41,8 @@ async function asking(body, answers) {
     sent.push({ url: String(url), body: options.body });
     const next = answers.shift();
     if (typeof next === "number") return new Response("{}", { status: next });
+    if (String(url).endsWith("/translate"))
+      return Response.json({ request_id: "x", translated_text: next, source_language_code: "en-IN" });
     if (String(url).includes("speech-to-text")) return Response.json({ request_id: "x", transcript: next });
     const message = { role: "assistant", content: JSON.stringify(next) };
     return Response.json({
@@ -109,4 +111,29 @@ test("Saaras writes down a spoken question, and a bad key is reported", async ()
   assert.match(sent[0].url, /speech-to-text$/);
   assert.equal((await asking({ recording, type: "text/html", names: [] }, [])).status, 400);
   assert.equal((await asking(question, [403])).status, 403);
+});
+
+test("a tapped line is translated from the language of the story, for the person who says it", async () => {
+  const tapped = { line: "I am hungry.", from: "en", language: "hi", gender: "female" };
+  const { data, sent } = await asking(tapped, ["मैं भूखी हूँ।"]);
+  assert.equal(data.meaning, "मैं भूखी हूँ।");
+  const body = JSON.parse(sent[0].body);
+  assert.deepEqual(
+    [body.input, body.source_language_code, body.target_language_code, body.speaker_gender],
+    ["I am hungry.", "en-IN", "hi-IN", "Female"],
+  );
+  const other = await asking({ line: "मुझे भूख लगी है।", from: "en", language: "od" }, ["ମୋତେ ଭୋକ ଲାଗୁଛି।"]);
+  const unknown = JSON.parse(other.sent[0].body);
+  assert.deepEqual([unknown.source_language_code, unknown.target_language_code], ["hi-IN", "od-IN"]);
+  assert.ok(!("speaker_gender" in unknown));
+  // Already in the chosen language, so nothing is sent.
+  const same = await asking({ line: "मुझे भूख लगी है।", from: "en", language: "hi" }, []);
+  assert.deepEqual([same.data.meaning, same.sent.length], ["मुझे भूख लगी है।", 0]);
+});
+
+test("a translation that is empty or refused is an error, not an empty line", async () => {
+  const tapped = { line: "I am hungry.", from: "en", language: "hi" };
+  assert.equal((await asking(tapped, [" "])).status, 502);
+  assert.equal((await asking(tapped, [403])).status, 403);
+  assert.equal((await asking({ ...tapped, line: "x".repeat(1001) }, [])).status, 400);
 });

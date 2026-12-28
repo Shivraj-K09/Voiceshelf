@@ -156,6 +156,12 @@ const hearInput = base.extend({
   type: z.string().regex(/^audio\/[a-z0-9.+-]{2,20}$/),
   names: z.array(name).max(50),
 });
+/** One line of the story to read in another language, which is `language` here. */
+const translateInput = base.extend({
+  line: z.string().trim().min(1).max(1000),
+  from: z.enum(languageCodes),
+  gender: z.enum(["male", "female"]).optional(),
+});
 const scanInput = base.extend({
   scan: z
     .array(
@@ -171,6 +177,7 @@ const scanInput = base.extend({
 });
 const input = z.union([
   scanInput,
+  translateInput,
   askInput,
   hearInput,
   playInput,
@@ -555,6 +562,30 @@ async function writeDown({ key, recording, type, names }: z.infer<typeof hearInp
   return Response.json({ question: (transcript ?? "").trim().slice(0, 400) }, { headers });
 }
 
+/** Sarvam Translate kept the meaning of story lines better than Mayura when we compared them. */
+async function translateLine(
+  { key, language, line, from, gender }: z.infer<typeof translateInput>,
+  signal: AbortSignal,
+) {
+  // A line can stay in another language than the book, for example a song.
+  const source = [from, ...languageCodes].find((code) => writtenIn(code, line)) ?? from;
+  if (source === language) return Response.json({ meaning: line }, { headers });
+  const client = new SarvamAIClient({ apiSubscriptionKey: key });
+  const { translated_text } = await client.text.translate(
+    {
+      input: line,
+      model: "sarvam-translate:v1",
+      mode: "formal",
+      source_language_code: `${source}-IN`,
+      target_language_code: `${language}-IN`,
+      ...(gender && { speaker_gender: gender === "male" ? "Male" : "Female" }),
+    },
+    { maxRetries: 1, abortSignal: signal, timeoutInSeconds: 20 },
+  );
+  const meaning = translated_text?.trim();
+  return meaning ? Response.json({ meaning }, { headers }) : fail(502);
+}
+
 /** Reads pictures of pages with Document AI. A page it could not read comes back as null. */
 async function readScan({ key, language, scan, job }: z.infer<typeof scanInput>, signal: AbortSignal) {
   const client = new SarvamAIClient({ apiSubscriptionKey: key });
@@ -834,6 +865,7 @@ export async function POST(request: Request) {
   const { key, language } = data;
   try {
     if ("question" in data) return await answerQuestion(data, request.signal);
+    if ("line" in data) return await translateLine(data, request.signal);
     if ("scan" in data) return await readScan(data, request.signal);
     if ("recording" in data) return await writeDown(data, request.signal);
     if ("music" in data) return await chooseMusic(data, request.signal);

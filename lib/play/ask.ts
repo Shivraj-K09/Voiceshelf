@@ -48,7 +48,11 @@ export function recent(heard: HeardLine[], most = 60_000) {
   return heard.slice(from + 1).slice(-1500);
 }
 
-async function send(body: object, signal: AbortSignal) {
+async function send(
+  body: object,
+  signal: AbortSignal,
+  problem = "We couldn’t answer your question. Your place is saved.",
+) {
   const response = await fetch("/api/narrate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -61,7 +65,7 @@ async function send(body: object, signal: AbortSignal) {
   if (response.ok) return response;
   if ([401, 403].includes(response.status)) throw new Error("Check your Sarvam key and try again.");
   if ([402, 429].includes(response.status)) throw new Error("Check your Sarvam credits, or wait a moment.");
-  throw new Error("We couldn’t answer your question. Your place is saved.");
+  throw new Error(problem);
 }
 
 export async function askStory(
@@ -93,4 +97,21 @@ export async function sayAnswer(
   signal: AbortSignal,
 ) {
   return (await send(body, signal)).blob();
+}
+
+/** Lines that are already translated in this visit, so tapping them again costs nothing. */
+const translated = new Map<string, string>();
+
+/** One line of the story in another language, from Sarvam's translation models. */
+export async function translateLine(
+  body: { key: string; language: Language; line: string; from: Language; gender?: "male" | "female" },
+  signal: AbortSignal,
+): Promise<string> {
+  const name = [body.language, body.gender, body.line].join("|");
+  const known = translated.get(name);
+  if (known) return known;
+  const response = await send(body, signal, "We couldn’t translate this line. Please try again.");
+  const { meaning } = await response.json();
+  translated.set(name, meaning);
+  return meaning;
 }

@@ -37,7 +37,8 @@ import {
   ScreenTitle,
   TextAction,
 } from "@/components/shared/screen";
-import { SpokenLines, Stage } from "./stage";
+import { Stage } from "./stage";
+import { TranslatedLines } from "./translated-lines";
 import { Button } from "@/components/ui/button";
 import { useNarration } from "./use-demo-audio";
 import { books, cast, type Book, type Scene } from "@/lib/demo/demo-books";
@@ -153,6 +154,11 @@ function PlayerScreen({ slug }: { slug: string }) {
     }, 2600);
     return () => clearTimeout(timer);
   }, [waiting, view, nextLanguage]);
+
+  const keepKey = (key: string) => {
+    sessionKeys.set("sample", key);
+    setApiKey(key);
+  };
 
   const step = (by: 1 | -1) => {
     if (view === "ask") close();
@@ -384,7 +390,14 @@ function PlayerScreen({ slug }: { slug: string }) {
               scene.onStage.length > 6 && "pt-4 lg:-mb-3 lg:pt-3",
             )}
           >
-            <SpokenLines lines={scene.lines} language={language} />
+            <TranslatedLines
+              lines={scene.lines}
+              language={language}
+              ready={(line, target) => (target !== "en" && line.translations?.[target]) || line.text}
+              apiKey={apiKey}
+              onKey={keepKey}
+              onPause={() => setPlaying(false)}
+            />
           </div>
           <div className={cn("flex w-full justify-center", !scene.bookFirst && "mt-auto")}>
             <Stage scene={scene} speaking={playing} />
@@ -497,10 +510,7 @@ function PlayerScreen({ slug }: { slug: string }) {
         voice={initialCast(language)[0].voice}
         prepared={language === "en" ? book.answers : book.answers.map(({ question }) => ({ question }))}
         apiKey={apiKey}
-        onKey={(key) => {
-          sessionKeys.set("sample", key);
-          setApiKey(key);
-        }}
+        onKey={keepKey}
         onBack={replayLine}
         onClose={close}
       />

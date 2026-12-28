@@ -28,14 +28,15 @@ Voiceshelf plays a book like a small stage play, in a language you like to liste
 
 Sarvam does the main work: it understands the story and speaks it.
 
-| Product           | What it does                                                                                                                                                                                                      | Where                                                                                            |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **Sarvam 105B**   | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language.                                                           | [`app/api/narrate/route.ts`](app/api/narrate/route.ts)                                           |
-| **Sarvam Prism**  | Checks who says each line when a book is read line by line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more.                                              | [`app/api/narrate/route.ts`](app/api/narrate/route.ts)                                           |
-| **Token Factory** | DeepSeek V4.1 Flash writes each scene again as a radio play, so people talk to each other and the narrator stays almost silent. If a scene fails our checks, the app makes it line by line with 105B and Prism.   | [`app/api/narrate/route.ts`](app/api/narrate/route.ts), [`lib/play/drama.ts`](lib/play/drama.ts) |
-| **Document AI**   | Reads books that are only pictures: scanned PDFs, or photos of the pages. The app removes page numbers and running titles, and joins sentences that continue on the next page. Files with real text never use it. |
-| **Saaras**        | Writes down a question you ask by voice while you listen.                                                                                                                                                         |
-| **Bulbul**        | Speaks every line. Plays use the style voices of v4 Flash, chosen by what each person is like: a suspense voice for somebody dangerous, a stories voice for a loving mother. "Read every word" uses v3.           | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts)                                                   |
+| Product              | What it does                                                                                                                                                                                                      | Where                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Sarvam 105B**      | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language.                                                           | [`app/api/narrate/route.ts`](app/api/narrate/route.ts)                                           |
+| **Sarvam Prism**     | Checks who says each line when a book is read line by line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more.                                              | [`app/api/narrate/route.ts`](app/api/narrate/route.ts)                                           |
+| **Token Factory**    | DeepSeek V4.1 Flash writes each scene again as a radio play, so people talk to each other and the narrator stays almost silent. If a scene fails our checks, the app makes it line by line with 105B and Prism.   | [`app/api/narrate/route.ts`](app/api/narrate/route.ts), [`lib/play/drama.ts`](lib/play/drama.ts) |
+| **Document AI**      | Reads books that are only pictures: scanned PDFs, or photos of the pages. The app removes page numbers and running titles, and joins sentences that continue on the next page. Files with real text never use it. |
+| **Saaras**           | Writes down a question you ask by voice while you listen.                                                                                                                                                         |
+| **Sarvam Translate** | Tap a line while you listen and read it in another of the 11 languages. It knows if a man or a woman is speaking, because many languages say things differently.                                                  |
+| **Bulbul**           | Speaks every line. Plays use the style voices of v4 Flash, chosen by what each person is like: a suspense voice for somebody dangerous, a stories voice for a loving mother. "Read every word" uses v3.           | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts)                                                   |
 
 ```mermaid
 flowchart LR
@@ -77,6 +78,7 @@ When you choose to hear every word, or a scene could not be written as a play, t
 | Pause and ask, without spoilers                  | Working with your key. It answers only from what you have heard |
 | Asking by voice with Saaras                      | Built, still being tested                                       |
 | Scanned books with Document AI                   | Works, also with photos of the pages                            |
+| Tap a line to translate it with Sarvam Translate | Works with your key. Free in the train story, no key needed     |
 
 ## Run it yourself
 
