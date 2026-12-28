@@ -224,6 +224,8 @@ export function beat(
     speaker: string;
     reading?: Reading;
     say?: string;
+    text?: string;
+    play?: boolean;
   }[],
   passages: Passage[],
   from: number,
@@ -232,6 +234,11 @@ export function beat(
   if (!passages[to]) return 0;
   if (passages[from].heading) return 1000;
   if (passages[to].heading) return 1200;
+  // Real speeches need a moment to land. A question is answered a little sooner.
+  if (parts[from]?.play && parts[to]?.play) {
+    if (parts[from].speaker === parts[to].speaker) return 350;
+    return /\?["\u201d\u2019]?$/.test(parts[from].say ?? parts[from].text ?? "") ? 300 : 450;
+  }
   const direction = parts[to]?.direction;
   if (direction) return direction.pause;
   // The next person cuts in, whether the book or the adapted line breaks off.

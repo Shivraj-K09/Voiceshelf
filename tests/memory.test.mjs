@@ -270,7 +270,8 @@ const find = (scene) =>
 test("later scenes remember earlier ones, including a chapter with no dialogue", async () => {
   const { book, seen } = await play(story, ["Omar", "Anya"], find);
   // Three casting votes, one Prism check, one memory and one script per talking scene. A chapter with no dialogue stays free.
-  assert.equal(seen.sarvam, 12);
+  // This pretend writer only copies the book, so one scene is asked for once more.
+  assert.equal(seen.sarvam, 13);
   assert.ok(seen.memory[1].scene.some((p) => p.text.includes("harbour was empty")));
   assert.deepEqual(
     book.memory.notes.map((n) => n.kind),
@@ -291,7 +292,7 @@ test("later scenes remember earlier ones, including a chapter with no dialogue",
       ["secret", ["Anya"], "Narrator: had sold his boat"],
     ],
   );
-  const written = seen.writer[1].story;
+  const written = seen.writer.at(-1).story;
   assert.deepEqual(written.cast, prior.cast);
   assert.deepEqual(written.facts.slice(0, 2), prior.facts);
   assert.equal(written.facts[2].kind, "goal", "catch-up reaches the writer immediately");
@@ -305,7 +306,7 @@ test("later scenes remember earlier ones, including a chapter with no dialogue",
 
 test("the show goes on when memory fails, and the next scene catches up", async () => {
   const { book, seen } = await play(story, ["Omar", "Anya"], (scene, n) => n > 1 && find(scene));
-  assert.equal(seen.writer.length, 2);
+  assert.equal(seen.writer.length, 3);
   assert.equal(seen.writer[0].memory, undefined);
   assert.equal(book.memory.notes.length, 3);
 });

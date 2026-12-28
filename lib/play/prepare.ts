@@ -20,6 +20,7 @@ import {
   stageCast,
 } from "./script-checks";
 import { type Person } from "./people";
+import { dramaScene, readDrama, type Drama } from "./drama";
 import { sceneRequest, resolveScene, type Reading } from "./speakers";
 import { delivery, direct } from "./narrator";
 import { assignVoice, type Assignment, type Profile } from "@/lib/voices/casting";
@@ -47,6 +48,8 @@ export type Part = Profile & {
   genre?: ReturnType<typeof sceneGenre>;
   writerReport?: WriterReport;
   adapted?: boolean;
+  /** Written as a play. The voice speaks it at its own speed, and the feeling comes from the words. */
+  play?: boolean;
   reading?: Reading;
   speaker: string;
   partner?: string;
@@ -200,6 +203,9 @@ async function notice(
   }
 }
 
+/** Lines that passed the checks, without the long ones that are only copied from the book. */
+const worth = (report?: WriterReport) => (report ? report.accepted - (report.copied ?? 0) * 2 : 0);
+
 async function adaptScene(
   book: Narration,
   start: number,
@@ -207,7 +213,8 @@ async function adaptScene(
   frame: PerformanceFrame,
   key: string,
   signal: AbortSignal,
-) {
+  again = false,
+): Promise<{ from: number; passage: Passage; part: Part }[]> {
   const { story, past, fresh, plan } = frame;
   const { passages, language, parts } = book;
   const scene = passages.slice(start, start + directed.length);
@@ -292,6 +299,7 @@ async function adaptScene(
       context,
       ahead,
       memory,
+      ...(again && { again }),
       ...(beats.length && { plan: beats }),
     },
     signal,
@@ -386,12 +394,28 @@ async function adaptScene(
   if (report) {
     report.rejected = rejected;
     report.expected = groups.length;
+    const same = (s: string) =>
+      s
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim()
+        .toLowerCase();
+    report.copied = checked.filter(
+      (turn, i) => turn && own[i].text.length > 60 && same(turn.text) === same(own[i].text),
+    ).length;
     report.accepted = checked.filter(Boolean).length;
     report.localEdits = fallback.filter((turn, i) => turn && !checked[i]).length;
     if (report.accepted < groups.length) report.issue ??= "quality_checks";
     else if (report.issue === "invalid_lines") report.issue = null;
     rows[0].part = { ...rows[0].part, writerReport: report };
     if (report.issue) console.warn("Voiceshelf script check", report);
+    // Now and then the writer loses its place. A scene costs a few paise to write and rupees to speak, so ask once more.
+    if (!again && worth(report) * 2 < groups.length) {
+      const second = await adaptScene(book, start, directed, frame, key, signal, true).catch(() => {
+        signal.throwIfAborted();
+        return rows;
+      });
+      if (worth(second[0].part.writerReport) > worth(report)) return second;
+    }
   }
   return rows;
 }
@@ -467,6 +491,67 @@ async function readStep(
   book.read = true;
 }
 
+/**
+ * Writes the next scene of a short play again, for actors. Returns false when that did not work, and the scene is then
+ * made the careful way, line by line.
+ */
+async function dramaStep(book: Narration, key: string, signal: AbortSignal) {
+  const { passages, language, parts, names } = book;
+  const start = book.clips.length;
+  const registry = book.registry ?? [];
+  const { body, end, text } = dramaScene(passages, start);
+  if (text && text.length < 200 && end < passages.length) return false;
+  const near = text.toLowerCase();
+  const people = registry
+    .filter((p) => [p.name, ...p.aliases].some((name) => near.includes(name.toLowerCase())))
+    .slice(0, 24)
+    .map(({ name, voiceHint, age, who, nature, speech }) => ({ name, voiceHint, age, who, nature, speech }));
+  const before = [
+    ...parts
+      .filter((p) => p.say !== "")
+      .slice(-5)
+      .map((p) => p.speaker + ": " + (p.say ?? p.text)),
+    ...passages
+      .slice(start, body)
+      .filter((p) => p.bridge)
+      .map((p) => p.source),
+  ];
+  let drama: Drama | undefined;
+  for (const again of [false, true]) {
+    if (!text || drama) break;
+    try {
+      const answer = await (
+        await request({ key, language, play: text, people, before, ...(again && { again }) }, signal)
+      ).json();
+      drama = readDrama(String(answer.script ?? ""), text, registry, language);
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  if (text && !drama) return false;
+  const told = passages.slice(start, body);
+  const rows = drama?.lines ?? [];
+  for (const passage of told) parts.push({ speaker: "Narrator", text: passage.source, play: true, genre: "fiction" });
+  for (const { speaker, say } of rows) {
+    const person = drama?.people.find((p) => p.name === speaker);
+    const { age, tone, voiceHint } = person ?? {};
+    parts.push({ speaker, text: "", say, adapted: true, play: true, genre: "fiction", age, tone, voiceHint });
+    if (!names.includes(speaker)) names.push(speaker);
+  }
+  const { page, sourceId } = passages[Math.min(body, passages.length - 1)];
+  book.registry = [
+    ...registry.map((p) => drama?.people.find((q) => q.name === p.name) ?? p),
+    ...(drama?.people.filter((p) => !registry.some((q) => q.name === p.name)) ?? []),
+  ];
+  // Never change the list in place. The page on screen still reads the old one.
+  book.passages = [
+    ...passages.slice(0, body),
+    ...rows.map(({ speaker }) => ({ page, sourceId, source: "", dialogue: speaker !== "Narrator" })),
+    ...passages.slice(end),
+  ];
+  return true;
+}
+
 // Each step makes at most one HTTP request, except when the whole book is read. Callers save before advancing.
 export async function prepareStep(
   book: Narration,
@@ -479,6 +564,11 @@ export async function prepareStep(
   const { language, passages, clips, parts, names } = book;
   const start = clips.length;
   if (!parts[start]) {
+    // A short play of a story is written for actors. A book that was started the older way stays that way.
+    const story = book.registry?.some((p) => p.nature || p.kind);
+    const fresh = !parts.length || parts.some((p) => p.play);
+    if (book.stage && book.read && book.length !== "exact" && story && fresh && book.preparation?.start !== start)
+      if (await dramaStep(book, key, signal)) return;
     const registry = book.registry ?? names.slice(1).map((name) => ({ name, aliases: [] }));
     const scene = sceneRequest(passages, parts, registry);
     const { known, context, lines, opens, dialogue, ahead } = scene;
@@ -510,7 +600,11 @@ export async function prepareStep(
       const analysis = await result.json();
       const { output, registry: updated } = resolveScene(scene, analysis, registry);
       const directed = direct([...parts, ...output], passages, start).slice(start);
-      const genre = sceneGenre(passages.slice(start, start + output.length), output, analysis.genres);
+      // Whoever read the whole book knows if it is a story. Only those notes say what people are like.
+      const told = registry.some((p) => "nature" in p && p.nature);
+      const genre = told
+        ? "fiction"
+        : sceneGenre(passages.slice(start, start + output.length), output, analysis.genres);
       if (!directed.length) throw new Error("No passages were prepared.");
       directed[0] = { ...directed[0], genre };
       pending = { start, directed, updated, historyIds: past.map((n) => n.id) };
@@ -620,14 +714,20 @@ export async function nextStep(
     return;
   }
   const text = say ?? parts[start].text;
-  const manner = delivery(parts, passages, start);
+  const manner = parts[start].play ? undefined : delivery(parts, passages, start);
   // The whole-book notes know this person best. Without them, use what the scenes say.
   const sheet = book.registry?.find((p) => p.name === speaker);
   const clues: Profile[] = [...(sheet ? [sheet] : []), ...parts.slice(start).filter((p) => p.speaker === speaker)];
   const voiceHint = clues.find((p) => p.voiceHint && p.voiceHint !== "unknown")?.voiceHint;
   const age = clues.find((p) => p.age && p.age !== "unknown")?.age;
   const tone = clues.find((p) => p.tone && p.tone !== "neutral")?.tone;
-  const voice = assignVoice(book.assignments, language, speaker, voiceHint, parts, { age, tone, years: sheet?.years });
+  const voice = assignVoice(book.assignments, language, speaker, voiceHint, parts, {
+    age,
+    tone,
+    years: sheet?.years,
+    depth: sheet?.depth,
+    kind: sheet?.kind,
+  });
   const partner = parts[start].partner;
   if (partner && !parts[start].partnerClip) {
     const profile = book.registry?.find((p) => p.name === partner);
@@ -635,6 +735,7 @@ export async function nextStep(
       age: profile?.age,
       tone: profile?.tone,
       years: profile?.years,
+      depth: profile?.depth,
     });
     const partnerClip = await renderVoice(language, key, other, text, signal, manner, castManner(book, partner));
     signal.throwIfAborted();
@@ -668,6 +769,8 @@ export async function renderVoice(
 ) {
   // A comma before the closing quote belongs to the tag. Left in, the voice sounds as if it was cut off.
   const words = text
+    // "The Gidur-log [the jackal people]" is a note for the eye. The ear needs a pause.
+    .replace(/\s*\[([^\]]+)\]([,.!?;:]?)/g, (_, note, end) => ", " + note + (end || ","))
     .replace(/^["'\u201c\u2018]/, "")
     .replace(/["'\u201d\u2019]$/, "")
     .replace(/,$/, ".");

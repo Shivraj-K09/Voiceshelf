@@ -4,7 +4,15 @@ import { storageMessage } from "@/lib/books/storage";
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, HeadphonesIcon } from "lucide-react";
-import { identity, ageTempo, rankedVoices, voicePitch, voiceLabel, type Assignment } from "@/lib/voices/casting";
+import {
+  identity,
+  ageTempo,
+  rankedVoices,
+  styleVoices,
+  voicePitch,
+  voiceLabel,
+  type Assignment,
+} from "@/lib/voices/casting";
 import { delivery } from "@/lib/play/narrator";
 import { measure, renderVoice, type Narration } from "@/lib/play/prepare";
 import type { cast, CastId } from "@/lib/demo/demo-books";
@@ -47,7 +55,17 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
       .flatMap((p) => (p.say === "" ? [] : [p.speaker, p.partner])),
   );
   const used = new Set(book.assignments.map((a) => identity(a.voice)));
-  const options = selected ? [selected.voice, ...rankedVoices(book.language, selected, used)] : [];
+  // Somebody in a play gets the style voices first, and every voice keeps its own sound.
+  const acted = !!selected?.kind;
+  const options = selected
+    ? [
+        ...new Set([
+          selected.voice,
+          ...(acted ? styleVoices(book.language, selected, book.assignments) : []),
+          ...rankedVoices(book.language, selected, used),
+        ]),
+      ]
+    : [];
   const voice = options.find((v) => v === choice);
   const lines = book.clips.flatMap((_, i) =>
     selected && book.parts[i].say !== "" && [book.parts[i].speaker, book.parts[i].partner].includes(selected.speaker)
@@ -89,8 +107,8 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
             voice,
             parts[i].say ?? parts[i].text,
             signal,
-            delivery(parts, book.passages, i),
-            { pitch: voicePitch(voice, selected), tempo: ageTempo(selected) },
+            parts[i].play ? undefined : delivery(parts, book.passages, i),
+            acted ? undefined : { pitch: voicePitch(voice, selected), tempo: ageTempo(selected) },
           );
           signal.throwIfAborted();
           const generated = clip;

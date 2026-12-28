@@ -78,7 +78,7 @@ test("the choices are honest: a short story is never called an hour, and a long 
     ["half", "hour", "whole", "exact"],
   );
   assert.equal(long[0].minutes, 30);
-  assert.ok(long[0].rupees > 70 && long[0].rupees < 95);
+  assert.ok(long[0].rupees > 52 && long[0].rupees < 70);
   assert.ok(long[3].rupees > long[0].rupees * 16);
 });
 
@@ -151,7 +151,7 @@ test("a short play keeps the beginning, the ending and what matters most, from e
   const order = [...chosen].sort((a, b) => a - b);
   assert.equal(order[0], 0);
   assert.equal(order.at(-1), scenes.length - 1);
-  const spoken = order.reduce((sum, i) => sum + scenes[i].letters * 0.75, 0);
+  const spoken = order.reduce((sum, i) => sum + scenes[i].letters * 0.6, 0);
   assert.ok(spoken > 45_000 && spoken < 54_000, String(spoken));
   const biggestHole = Math.max(...order.slice(1).map((n, i) => n - order[i]));
   assert.ok(biggestHole < scenes.length / 8, "no part of the book disappears");
@@ -417,4 +417,14 @@ test("a piece starts with a paragraph, and skipped chapters keep their titles in
     ["One", "Two", "Three"].slice(0, titles.length),
   );
   assert.ok(play[titles[1] + 1].bridge || !play[titles[1] + 1].heading);
+});
+
+test("the editor's scenes stay together: a few whole stretches, not many small bits", () => {
+  const scenes = Array.from({ length: 120 }, (_, i) => ({ from: i, to: i + 1, letters: 1600, weight: 4, gist: "" }));
+  const keep = [0, 1, 2, 3, 4, 20, 21, 22, 23, 40, 41, 42, 43, 60, 61, 62, 63, 80, 81, 82, 83, 100, 101, 102, 103];
+  const chosen = [...chooseScenes(scenes, "half", keep)].sort((a, b) => a - b);
+  assert.deepEqual(chosen.slice(0, 5), [0, 1, 2, 3, 4]);
+  assert.deepEqual(chosen.slice(-4), [100, 101, 102, 103]);
+  const alone = chosen.filter((i) => !chosen.includes(i - 1) && !chosen.includes(i + 1));
+  assert.deepEqual(alone, []);
 });

@@ -12,6 +12,8 @@ export type Passage = {
   heading?: boolean;
   /** The first passage of a paragraph. Missing when the file does not show its paragraphs, like most PDFs. */
   opens?: boolean;
+  /** A poem or a song, printed in short lines. */
+  verse?: boolean;
   /** Tells what a skipped scene was about. These words are ours, not the book's. */
   bridge?: boolean;
 };
@@ -116,6 +118,9 @@ export function splitPage(text: string, page: number): Passage[] {
       }
     }
     if (passages[first]) Object.assign(passages[first], opens());
+    const verse =
+      breaks.size > 0 && prose.length > 2 && prose.every((line) => line.length < 56 && /^[\p{Lu}“"‘']/u.test(line));
+    if (verse) for (const passage of passages.slice(first)) passage.verse = true;
     prose = [];
   };
   // A speech can run over several paragraphs. Only the last one closes its quotes.
@@ -125,7 +130,10 @@ export function splitPage(text: string, page: number): Passage[] {
   };
   lines.forEach((line, i) => {
     if (breaks.has(i) && !speaking()) flush();
-    if (!isHeading(line, i)) return void prose.push(line);
+    // "By Rudyard Kipling" under the title belongs to the title.
+    const byline =
+      passages.length === 1 && passages[0].heading && !prose.length && /^by \p{Lu}[^.!?]{1,50}$/iu.test(line);
+    if (!byline && !isHeading(line, i)) return void prose.push(line);
     flush();
     passages.push({ page, source: line, dialogue: false, heading: true, ...opens() });
   });

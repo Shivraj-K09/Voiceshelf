@@ -2,7 +2,15 @@
 export type Clip = { blob: Blob; lead: number; tail: number; duration: number };
 export type Rhythm = "quick" | "normal" | "hold";
 
-export function rhythm(part?: { reading?: string; text: string; say?: string; direction?: { pace: string } }): Rhythm {
+export function rhythm(part?: {
+  reading?: string;
+  text: string;
+  say?: string;
+  direction?: { pace: string };
+  play?: boolean;
+}): Rhythm {
+  // An actor's own pauses in a play are part of the acting.
+  if (part?.play) return "hold";
   if (!part || /…|\.{3}/.test(part.say ?? part.text) || ["hushed", "hurt", "uncertain"].includes(part.reading ?? ""))
     return "hold";
   if (part.reading === "urgent" || part.reading === "frustrated" || part.direction?.pace === "quick") return "quick";

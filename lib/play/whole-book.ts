@@ -4,21 +4,21 @@
  */
 import type { Passage } from "@/lib/books/read-book";
 import { writtenIn, type Language } from "@/lib/languages";
-import { ages, tones, type VoiceHint } from "@/lib/voices/casting";
+import { ages, depths, tones, type VoiceHint } from "@/lib/voices/casting";
 import { key, lookup, plausible, role, type Person } from "./people";
 
 /** "half" and "hour" keep the main story. "whole" plays every scene. "exact" also keeps every word. */
 export type Length = "half" | "hour" | "whole" | "exact";
 const hours = { half: 0.5, hour: 1 };
 /**
- * Nearly all the money goes to the voices: Bulbul v3 costs 3 rupees for 1,000 letters, and speaks about 51,000 letters
- * in an hour. Reading the book and writing the scenes adds a few percent.
+ * Nearly all the money goes to the voices. The style voices of a play cost 2 rupees for 1,000 letters, and Bulbul v3,
+ * which reads every word, costs 3. An hour is about 51,000 letters. Writing a scene adds a few percent.
  */
-const rupeesPerLetter = 0.003 * 1.04;
+const rupeesPerLetter = { play: 0.0022, exact: 0.003 };
 const rupeesToRead = 0.000004;
 const lettersPerHour = 51_000;
 /** A play says less than the book: tags go, and narration gets shorter. */
-const spokenShare = 0.75;
+const spokenShare = 0.6;
 /** How much a new listener hears before we ask if they like it. */
 export const trialSeconds = 180;
 
@@ -34,7 +34,8 @@ const lettersIn = (passages: Passage[], from = 0, to = passages.length) => {
   return sum;
 };
 
-const rupees = (spoken: number, read = 0) => Math.max(1, Math.round(spoken * rupeesPerLetter + read * rupeesToRead));
+const rupees = (spoken: number, read: number, length?: Length) =>
+  Math.max(1, Math.round(spoken * rupeesPerLetter[length === "exact" ? "exact" : "play"] + read * rupeesToRead));
 
 /** The lengths that make sense for a book, the best one first, with an honest guess of the time and the full price. */
 export function choices(passages: Passage[]) {
@@ -42,7 +43,7 @@ export function choices(passages: Passage[]) {
   const option = (length: Length, spoken: number, read = letters) => ({
     length,
     minutes: Math.max(1, Math.round((spoken / lettersPerHour) * 60)),
-    rupees: rupees(spoken, read),
+    rupees: rupees(spoken, read, length),
   });
   const play = letters * spokenShare;
   const list = [];
@@ -56,12 +57,15 @@ export function trial(passages: Passage[], length: Length) {
   const letters = lettersIn(passages);
   const spoken = (trialSeconds / 3600) * lettersPerHour;
   const all = letters * (length === "exact" ? 1 : spokenShare);
-  return { needed: all > spoken * 1.6, rupees: rupees(Math.min(all, spoken), length === "exact" ? 0 : letters) };
+  return {
+    needed: all > spoken * 1.6,
+    rupees: rupees(Math.min(all, spoken), length === "exact" ? 0 : letters, length),
+  };
 }
 
 /** What is left to pay from a passage to the end. */
 export const rupeesLeft = (passages: Passage[], from: number, length?: Length) =>
-  rupees(lettersIn(passages, from) * (length === "exact" ? 1 : spokenShare));
+  rupees(lettersIn(passages, from) * (length === "exact" ? 1 : spokenShare), 0, length);
 
 /**
  * Cuts a book into pieces of about 1,500 letters. A new title starts a new piece, and a conversation stays together. If
@@ -178,6 +182,7 @@ export function readNotes(raw: unknown, part: Segment[], passages: Passage[], la
       years,
       age: age || "unknown",
       tone: tones.find((t) => t === item.tone) ?? "neutral",
+      depth: depths.find((d) => d === item.voice),
       voiceHint: (hint ?? "unknown") as VoiceHint,
       who: whoIs(words(item.who, 60), name, text, language),
       nature: words(item.nature, 120) || undefined,
@@ -222,13 +227,20 @@ export function everyone(parts: Notes[]): Person[] {
       )
         known.aliases.push(label);
     }
-    known.years ??= found.years;
     if (!known.age || known.age === "unknown") known.age = found.age;
+    // Two readers may disagree. The years must fit the age we kept, or an adult gets an old person's voice.
+    if (known.age === found.age) known.years ??= found.years;
     if (known.voiceHint === "unknown") known.voiceHint = found.voiceHint;
-    if (known.tone === "neutral") known.tone = found.tone;
+    known.depth ??= found.depth;
     known.who ??= found.who;
     known.nature ??= found.nature;
     known.speech ??= found.speech;
+  }
+  // One reader's word for somebody's manner is often a guess. Most readers together are right.
+  for (const person of people) {
+    const said = parts.flatMap((part) => lookup(part.people, person.name)?.tone ?? []).filter((t) => t !== "neutral");
+    const count = (tone: string) => said.filter((t) => t === tone).length;
+    if (said.length) person.tone = said.reduce((best, t) => (count(t) > count(best) ? t : best));
   }
   return people;
 }
@@ -254,12 +266,30 @@ export function chooseScenes(scenes: Scene[], length: Length, keep: number[] = [
   const wanted = new Set(keep.filter((i) => i >= 0 && i < scenes.length));
   let first = 0;
   let last = scenes.length - 1;
+  let trusted = false;
   if (wanted.size > 1) {
     const [from, to] = [Math.min(...wanted), Math.max(...wanted)];
     let story = 0;
     for (let i = from; i <= to; i++) story += cost(i);
     // A story that starts near the front starts with the book's own opening.
-    if (story > room / 2) [first, last] = [from <= 3 ? 0 : from, to];
+    trusted = story > room / 2;
+    if (trusted) [first, last] = [from <= 3 ? 0 : from, to];
+  }
+  if (trusted) {
+    // The editor's scenes come in stretches. A few whole ones make a better play than many small bits, so the first and
+    // the last always stay, then the strongest. The others are told by the narrator.
+    const stretches: number[][] = [];
+    for (const i of [...wanted].sort((a, b) => a - b)) {
+      const open = stretches.at(-1);
+      if (open && i - open.at(-1)! <= 2) for (let at = open.at(-1)! + 1; at <= i; at++) open.push(at);
+      else stretches.push([i]);
+    }
+    const strength = (list: number[]) => list.reduce((sum, i) => sum + scenes[i].weight, 0) / list.length;
+    const size = (list: number[]) => list.reduce((sum, i) => sum + cost(i), 0);
+    const [opening, ...rest] = stretches;
+    const ending = rest.pop();
+    for (const list of [opening, ending, ...rest.sort((a, b) => strength(b) - strength(a))])
+      if (list && used + size(list) <= room) for (const i of list) add(i);
   }
   add(first, true);
   add(last, true);
@@ -275,8 +305,10 @@ export function chooseScenes(scenes: Scene[], length: Length, keep: number[] = [
       open.forEach((i, n) => {
         while (at + 1 < near.length && near[at + 1] <= i) at++;
         const distance = Math.min(i - near[at], (near[at + 1] ?? Infinity) - i);
-        if (distance > gap) {
-          gap = distance;
+        // Next to an editor's scene, a play grows longer scenes. Without an editor, no part of the book may disappear.
+        const worth = trusted ? 1 / distance : distance;
+        if (worth > gap) {
+          gap = worth;
           best = n;
         }
       });
@@ -305,7 +337,15 @@ export function cutToLength(passages: Passage[], scenes: Scene[], chosen: Set<nu
       if (told.has(missed))
         play.push({ page: passages[missed.from].page, source: missed.gist, dialogue: false, bridge: true });
     }
-    play.push(...own);
+    // A poem right under a chapter title sets a mood on paper. In a short play it only keeps the story waiting.
+    let title = !scene.from || !!own[0]?.heading;
+    play.push(
+      ...own.filter((p) => {
+        if (title && p.verse) return false;
+        title = title && !!p.heading;
+        return true;
+      }),
+    );
   });
   // A title with nothing under it is only a list, except the title of the book.
   return play.filter((p, i) => !i || !p.heading || !play[i + 1]?.heading);

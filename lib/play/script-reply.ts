@@ -26,6 +26,8 @@ export type WriterReport = {
   joined?: Record<number, number>;
   echoes?: { after: number; speaker: string; text: string }[];
   accepted: number;
+  /** Long lines the writer only copied from the book. */
+  copied?: number;
   localEdits: number;
 };
 

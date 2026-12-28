@@ -3,11 +3,19 @@ import type { Language } from "@/lib/languages";
 
 export type VoiceHint = "male" | "female" | "unknown";
 export const ages = ["child", "teen", "adult", "older", "unknown"] as const;
+/** How a listener imagines somebody: a tiger is very deep, a mouse is light. */
+export const depths = ["very deep", "deep", "middle", "light"] as const;
+/** What somebody is like in the story. It decides the style of their voice. */
+export const kinds = ["dangerous", "loving", "wise", "brave", "clever", "funny", "scared", "ordinary"] as const;
+export type Kind = (typeof kinds)[number];
 export const tones = ["playful", "gentle", "calm", "bold", "intense", "neutral"] as const;
 export type Profile = {
   age?: (typeof ages)[number];
   tone?: (typeof tones)[number];
   voiceHint?: VoiceHint;
+  depth?: (typeof depths)[number];
+  /** Known when the scene was written as a play. Then the voice comes from the style voices below. */
+  kind?: Kind;
   /** Real age, when the whole book has been read. "Child" alone cannot tell a boy of four from a girl of twelve. */
   years?: number;
 };
@@ -118,6 +126,7 @@ const expected = {
     [200, 128],
   ],
 } as const;
+const sounds = { "very deep": 0.8, deep: 0.9, middle: 1, light: 1.14 };
 const typical = { child: 8, teen: 15, adult: 34, older: 70, unknown: 34 };
 
 type Fit = { voice: Voice; pitch: number; miss: number };
@@ -125,7 +134,7 @@ type Fit = { voice: Voice; pitch: number; miss: number };
 function fit(person: Profile, { voice, gender, pitch, lively, seconds }: Actor, trusted: boolean): Fit {
   const years = person.years ?? typical[person.age ?? "unknown"];
   const hint = person.voiceHint === "unknown" ? undefined : person.voiceHint;
-  const target = expected[hint ?? gender].find(([until]) => years <= until)![1];
+  const target = expected[hint ?? gender].find(([until]) => years <= until)![1] * sounds[person.depth ?? "middle"];
   // A lift of 0.1 raises a voice by about 14 percent. More than 0.26 stops sounding like a person.
   const wanted = (target / pitch - 1) / 1.4;
   const lift = Math.round(Math.max(-0.06, Math.min(0.26, wanted)) * 50) / 50;
@@ -137,7 +146,7 @@ function fit(person: Profile, { voice, gender, pitch, lively, seconds }: Actor, 
   if (bold) miss += Math.max(0, 3.4 - lively) * 8;
   if (quiet) miss += Math.max(0, lively - 3.2) * 6;
   miss += Math.max(0, years >= 60 ? 6.8 - seconds : years <= 16 ? seconds - 7.4 : 0) * 5;
-  if (voice === "varun") miss += person.tone === "intense" ? -10 : 40;
+  if (voice === "varun") miss += person.tone === "intense" || person.depth === "very deep" ? -10 : 40;
   // Neha drifts from high to low between lines, so she sounded like two people.
   if (voice === "neha") miss += 30;
   // Trust what people liked, but only when the actor hardly has to change for the part.
@@ -154,6 +163,100 @@ const special: { voice: Voice; gender?: "male" | "female"; from: number; until: 
   { voice: "aparna_en_companion", gender: "female", from: 60, until: 130 },
   { voice: "nupur_en_kids", from: 0, until: 11 },
 ];
+
+/**
+ * Voices for plays, from Bulbul v4 Flash. Each has an acting style, and a voice only fits the language it was made for:
+ * a Hindi voice speaking English sounded very wrong. The number is the height in Hz, measured from whole speeches where we
+ * have them, and from one short line for the others. It
+ * keeps people apart, because nobody can follow two men who sound the same. Men above 200 Hz are left out: one jumped up
+ * and down so much that the listener could not hear the words. A language without enough of them uses the measured voices above.
+ */
+type Style = { voice: Voice; gender: "male" | "female"; pitch: number; kinds: Kind[]; age?: "child" | "older" };
+const style = (voice: Voice, gender: Style["gender"], pitch: number, kinds: string, age?: Style["age"]): Style => ({
+  voice,
+  gender,
+  pitch,
+  kinds: kinds.split(" ").filter(Boolean) as Kind[],
+  age,
+});
+const styles: Record<Language, Style[]> = {
+  en: [
+    style("varun_en_suspense", "male", 84, "dangerous"),
+    style("rustom_en_suspense", "male", 107, "dangerous wise", "older"),
+    style("shubh_en_audiobook", "male", 98, "ordinary loving brave"),
+    style("sarang_en_narration", "male", 107, "clever wise ordinary"),
+    style("girish_en_documentary", "male", 100, "wise loving", "older"),
+    style("rohan_en_recovery", "male", 150, "scared funny brave loving ordinary"),
+    style("ojas_en_social", "male", 94, "funny brave"),
+    style("ishita_en_stories", "female", 231, "loving ordinary brave"),
+    style("aditi_en_stories", "female", 200, "clever brave ordinary"),
+    style("chandrika_en_stories", "female", 212, "wise loving", "older"),
+    style("aparna_en_companion", "female", 155, "loving wise", "older"),
+    style("neha_en_latenight", "female", 192, "dangerous clever"),
+    style("simran_en_narration", "female", 162, "clever ordinary"),
+    style("ishita_en_social", "female", 273, "funny"),
+    style("sanchita_en_companion", "female", 197, "scared loving"),
+    style("nupur_en_kids", "female", 316, "", "child"),
+  ],
+  hi: [
+    style("mukul_hi_suspense", "male", 117, "dangerous"),
+    style("ratan_hi_latenight", "male", 130, "dangerous wise clever"),
+    style("shubh_hi_stories_mixed", "male", 88, "ordinary loving brave"),
+    style("mahesh_hi_documentary", "male", 102, "wise", "older"),
+    style("mani_hi_conversational", "male", 101, "wise loving", "older"),
+    style("sumit_hi_conversational", "male", 166, "clever funny"),
+    style("rahul_hi_conversational", "male", 130, "ordinary brave"),
+    style("tarun_hi_conversational", "male", 128, "scared funny"),
+    style("ritu_hi_conversation", "female", 245, "ordinary clever"),
+    style("sanchita_hi_romantic", "female", 231, "loving"),
+    style("roopa_hi_narration", "female", 224, "wise brave"),
+    style("suman_hi_companion", "female", 312, "loving wise", "older"),
+    style("simran_hi_latenight", "female", 195, "dangerous"),
+    style("shreya_hi_conversational", "female", 242, "funny clever brave"),
+    style("shalini_hi_companion", "female", 205, "scared loving"),
+    style("chhavi_hi_kids", "female", 261, "", "child"),
+  ],
+  te: [
+    style("tarun_te_narration", "male", 188, "ordinary brave loving"),
+    style("kavitha_te_narration", "female", 261, "loving ordinary wise"),
+    style("pooja_te_conversation", "female", 296, "clever funny brave scared"),
+  ],
+};
+const heights = new Map([...actors, ...Object.values(styles).flat()].map((a) => [a.voice, a.pitch]));
+
+/** Style voices for somebody in a play, best first. Whoever sounds like a person we already have moves down. */
+export function styleVoices(language: Language, person: Profile, cast: Assignment[]): Voice[] {
+  const used = new Set(cast.map((a) => identity(a.voice)));
+  const taken = cast.slice(1).map((a) => heights.get(a.voice) ?? 0);
+  const age = person.age === "child" || (person.years ?? 99) <= 11 ? "child" : person.age === "older" ? "older" : "";
+  const score = (s: Style) => {
+    // Small and sly is not the same as frightening.
+    const kind = person.kind === "dangerous" && person.depth === "light" ? "scared" : (person.kind ?? "ordinary");
+    const place = s.kinds.indexOf(kind);
+    // The reader of the whole book knows how somebody sounds. A sly little jackal does not get a tiger's voice.
+    const middle = s.gender === "male" ? 115 : 210;
+    const away = 12 * Math.log2(s.pitch / middle);
+    const wrong =
+      person.depth === "light" ? Math.max(0, 2 - away) : person.depth?.includes("deep") ? Math.max(0, away + 1) : 0;
+    const near = Math.min(12, ...taken.map((height) => Math.abs(12 * Math.log2(height / s.pitch))));
+    return (
+      (place < 0 ? 30 : place * 6) +
+      (age === "child" ? (s.age === "child" ? -60 : 0) : 0) +
+      (age === "older" ? (s.age === "older" ? -8 : 4) : s.age === "older" ? 5 : 0) +
+      Math.max(0, 3 - near) * 5 +
+      Math.min(8, wrong) * 5
+    );
+  };
+  return styles[language]
+    .filter((s) => !used.has(identity(s.voice)))
+    .filter(
+      (s) => !person.voiceHint || person.voiceHint === "unknown" || person.voiceHint === s.gender || age === "child",
+    )
+    .filter((s) => (s.age === "child") === (age === "child"))
+    .map((s) => ({ voice: s.voice, score: score(s) }))
+    .sort((a, b) => a.score - b.score)
+    .map((s) => s.voice);
+}
 
 /** Old people take their time, and small children hurry a little. */
 export function ageTempo(person: Profile) {
@@ -232,7 +335,12 @@ export function assignVoice(
 
   const used = new Set(assignments.map((a) => identity(a.voice)));
   const preferences = { ...profile, voiceHint: hint };
-  let voice = rankedVoices(language, preferences, used)[0];
+  // In a play the words carry the feeling, so the voice keeps its own speed and height.
+  const acted = !!profile.kind;
+  const measured = rankedVoices(language, preferences, used).filter(
+    (name) => !acted || !name.includes("_") || name.split("_")[1] === language,
+  );
+  let voice = (acted ? styleVoices(language, preferences, assignments)[0] : undefined) ?? measured[0];
   if (!voice) {
     // Beyond the available actors, avoid recent dialogue partners and leads.
     const byName = new Map(assignments.map((a) => [a.speaker, identity(a.voice)]));
@@ -250,8 +358,8 @@ export function assignVoice(
     ...preferences,
     speaker,
     voice,
-    pitch: voicePitch(voice, preferences),
-    tempo: ageTempo(preferences),
+    pitch: acted ? 0 : voicePitch(voice, preferences),
+    tempo: acted ? 1 : ageTempo(preferences),
   });
   return voice;
 }

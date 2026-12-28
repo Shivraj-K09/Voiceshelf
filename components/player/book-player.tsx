@@ -467,8 +467,8 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
             <section role="status" className="animate-arrive flex max-w-140 flex-col items-center py-6 text-center">
               <h2 className={cn(displayHeading, "text-4xl lg:text-[3.5rem]", "leading-[1.05]")}>Do you like it?</h2>
               <p className="mt-5 text-lg text-balance text-muted-foreground lg:text-xl">
-                Keep listening for about ₹3 a minute. The rest is about ₹{rupeesLeft(passages, clips.length, length)},
-                and you can stop at any time.
+                Keep listening for about ₹{length === "exact" ? 3 : 2} a minute. The rest is about ₹
+                {rupeesLeft(passages, clips.length, length)}, and you can stop at any time.
               </p>
               <Button size="pill" className="mt-8" onClick={keepListening} disabled={saving}>
                 Keep listening

@@ -228,22 +228,27 @@ const contractions: Record<string, string> = {
   "is not": "isn't",
   "would not": "wouldn't",
 };
-const contract = new RegExp("\\b(?:" + Object.keys(contractions).join("|") + ")\\b(?= [a-z])", "gi");
+// Never before a last "it": nobody says "What's it?"
+const contract = new RegExp("\\b(?:" + Object.keys(contractions).join("|") + ")\\b(?= [a-z])(?! it\\b[?.!,])", "gi");
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 function conversational(text: string) {
-  return text
-    .replace(/^["“‘]|["”’]$/gu, "")
-    .replace(/,$/, ".")
-    .replace(/; /g, ". ")
-    .replace(/([.!?] )([a-z])/g, (_, end, c) => end + cap(c))
-    .replace(/\b(I|You|We|They|He|She|It) (would|could|should|did|does|was|were) not (?=[a-z])/g, "$1 $2n't ")
-    .replace(contract, (match, offset, original) => {
-      // Keep stressed auxiliaries and conditional inversions intact.
-      if (/\bas $/i.test(original.slice(0, offset))) return match;
-      const short = contractions[match.toLowerCase()];
-      return /^[A-Z]/.test(match) ? cap(short) : short;
-    });
+  return (
+    text
+      .replace(/^["“‘]|["”’]$/gu, "")
+      .replace(/,$/, ".")
+      .replace(/; /g, ". ")
+      // Two joined lines can leave "choose!— What".
+      .replace(/([.!?])\s*\u2014\s+(?=\p{Lu})/gu, "$1 ")
+      .replace(/([.!?] )([a-z])/g, (_, end, c) => end + cap(c))
+      .replace(/\b(I|You|We|They|He|She|It) (would|could|should|did|does|was|were) not (?=[a-z])/g, "$1 $2n't ")
+      .replace(contract, (match, offset, original) => {
+        // Keep stressed auxiliaries and conditional inversions intact.
+        if (/\bas $/i.test(original.slice(0, offset))) return match;
+        const short = contractions[match.toLowerCase()];
+        return /^[A-Z]/.test(match) ? cap(short) : short;
+      })
+  );
 }
 
 export function spokenEdit(slots: Slot[], language: Language): (Turn | null)[] {
@@ -338,9 +343,13 @@ export function reviewScene(
       const said = terms(text);
       if (!result[i] || i in recovered) reasons[i] ??= "continuity";
       if (negative(original.text) !== negative(text)) reasons[i] ??= "changed_negation";
-      if (language === "en" && /\b(?:unless|only|until|before|after|if|except|must)\b/i.test(original.text)) {
-        const conditions =
-          original.text.toLowerCase().match(/\b(?:unless|only|until|before|after|if|except|must)\b/g) ?? [];
+      // The narrator may drop "after a while" or "if you had been watching", but never a rule.
+      const rules =
+        line.speaker === "Narrator"
+          ? /\b(?:unless|except|must)\b/g
+          : /\b(?:unless|only|until|before|after|if|except|must)\b/g;
+      const conditions = language === "en" ? (original.text.toLowerCase().match(rules) ?? []) : [];
+      if (conditions.length) {
         if (
           conditions.some(
             (word) => !normalize(text).split(" ").includes(word) && !(word === "must" && /\bhave to\b/i.test(text)),
@@ -348,9 +357,11 @@ export function reviewScene(
         )
           reasons[i] ??= "lost_condition";
       }
+      // A narrator who shortens a long description keeps at least one of its pictures. An actor keeps every thought.
+      const kept = line.speaker === "Narrator" && spans[i].some((span) => common(terms(span), said) >= 2);
       for (const span of spans[i]) {
         const anchor = terms(span);
-        if ((anchor.size >= 3 || (spans[i].length > 1 && anchor.size)) && !common(anchor, said))
+        if (!kept && (anchor.size >= 3 || (spans[i].length > 1 && anchor.size)) && !common(anchor, said))
           reasons[i] ??= "missing_beat";
       }
       if (language === "en") {
@@ -366,7 +377,11 @@ export function reviewScene(
       }
       if (
         line.speaker === "Narrator" &&
-        sentences(text).some((sentence) => terms(sentence).size && !common(terms(sentence), terms(original.text)))
+        sentences(text).some((sentence) => {
+          // More than a third of the words must come from the book, or it is a new picture we made up.
+          const own = terms(sentence);
+          return own.size && common(own, terms(original.text)) * 3 <= own.size;
+        })
       )
         reasons[i] ??= "unsupported_narration";
       if (

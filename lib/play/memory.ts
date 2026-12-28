@@ -259,7 +259,9 @@ export function leaks(
           .map((p) => p.source)
           .join(" "),
       );
-      if (later.some((n) => [...words(n.evidence)].some((w) => said.includes(w) && !heard.has(w)))) {
+      // One word can give a secret away in somebody's mouth. A narrator who sets the scene needs two to spoil it.
+      const enough = line.speaker === "Narrator" ? 2 : 1;
+      if (later.some((n) => [...words(n.evidence)].filter((w) => said.includes(w) && !heard.has(w)).length >= enough)) {
         found[i] = "early_disclosure";
         return;
       }

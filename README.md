@@ -31,8 +31,9 @@ Sarvam does the main work: it understands the story and speaks it.
 | Product | What it does | Where |
 |---|---|---|
 | **Sarvam 105B** | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
-| **Sarvam Prism** | Checks who says each line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
-| **Bulbul v3** | Speaks every line of your book, with a different voice for the narrator and each character. The free sample was recorded with Bulbul v4 Flash. | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts) |
+| **Sarvam Prism** | Checks who says each line when a book is read line by line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
+| **Token Factory** | DeepSeek V4.1 Flash writes each scene again as a radio play, so people talk to each other and the narrator stays almost silent. If a scene fails our checks, the app makes it line by line with 105B and Prism. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts), [`lib/play/drama.ts`](lib/play/drama.ts) |
+| **Bulbul** | Speaks every line. Plays use the style voices of v4 Flash, chosen by what each person is like: a suspense voice for somebody dangerous, a stories voice for a loving mother. "Read every word" uses v3. | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts) |
 
 ```mermaid
 flowchart LR
@@ -47,9 +48,14 @@ flowchart LR
 
 **From a long book to a 30-minute play**
 
-A film does not show every page, and neither does Voiceshelf. Sarvam 105B first reads the whole book, all parts at the same time. It notes who the people are, how old they are and how they talk, and how much each scene matters. A story editor then chooses the scenes that tell the main story from beginning to end, and the narrator bridges the gaps. You hear the first 3 minutes for about ₹10, and then decide. A full 30-minute play costs about ₹80. Reading every word of a 1,000-page book aloud would cost about ₹5,000.
+A film does not show every page, and neither does Voiceshelf. Sarvam 105B first reads the whole book, all parts at the same time. It notes who the people are, how old they are and how they talk, and how much each scene matters. A story editor then chooses the scenes that tell the main story from beginning to end, and the narrator bridges the gaps. You hear the first 3 minutes for about ₹6 to ₹10, and then decide. A full 30-minute play costs about ₹60. Reading every word of a 1,000-page book aloud would cost about ₹5,000.
 
 **What makes it sound like a play**
+
+- **Written for actors.** The voice only gets words, so the feeling has to be in the words. Each scene is written again as real talk: full sentences, people who want something from each other, and almost no narrator.
+- **A voice for each kind of person.** The app picks voices by character, and keeps them far apart in height, so you can tell people apart with closed eyes. It never bends a voice to show a feeling, because that sounded robotic in our listening tests.
+
+When you choose to hear every word, or a scene could not be written as a play, the app works line by line:
 
 - **Finding the speaker.** 105B answers in a strict format, three times at once, and the app keeps what most answers agree on. On a 112-line test story, it found the right speaker for about 94 to 96% of the lines. Then Sarvam Prism checks every line. In our test on *The Jungle Book*, all 85 answers it was at least 90% sure of were right.
 - **A quiet narrator.** The narrator skips "said Mira", because you can already hear Mira.
@@ -132,11 +138,12 @@ scripts/             Records the voices of the free sample
 | Step | File | What it does |
 |---|---|---|
 | 0 | `whole-book.ts` | Reads the whole book, notes the people and the main story, and chooses scenes for the length you pick |
-| 1 | `people.ts`, `speakers.ts` | Finds who is in the story and who says each line |
-| 2 | `memory.ts`, `story-record.ts` | Remembers what happened, who knows it and what was heard |
-| 3 | `plan-and-turns.ts` | Plans the scene, and lets lines join, split and interrupt |
-| 4 | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book |
-| 5 | `direction.ts`, `narrator.ts` | Decides how each line sounds and what the narrator reads |
+| 1 | `drama.ts` | Writes a scene again as a play and checks it. When that works, steps 2 to 6 are skipped |
+| 2 | `people.ts`, `speakers.ts` | Finds who is in the story and who says each line |
+| 3 | `memory.ts`, `story-record.ts` | Remembers what happened, who knows it and what was heard |
+| 4 | `plan-and-turns.ts` | Plans the scene, and lets lines join, split and interrupt |
+| 5 | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book |
+| 6 | `direction.ts`, `narrator.ts` | Decides how each line sounds and what the narrator reads |
 | | `prepare.ts` | Runs the steps, saves after each one and makes the audio |
 
 ## Privacy

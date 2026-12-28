@@ -601,3 +601,27 @@ test("paragraphs stay apart, and a contents page is never read aloud", () => {
   );
   assert.ok(splitPage("A first line\nand a second line.", 2).every((p) => !p.opens));
 });
+
+test("a poem under a title is marked, and the author's name belongs to the title", () => {
+  const text = [
+    "THE LAMP",
+    "",
+    "By Asha Rao",
+    "",
+    "   Now the lamps are lit,",
+    "      And the boats are in.",
+    "   Sleep, little one,",
+    "",
+    "Mira walked home along the river and thought about the lamp all the way.",
+    "She was late.",
+  ].join("\n");
+  assert.deepEqual(
+    splitPage(text, 1).map((p) => [p.heading ? "title" : p.verse ? "verse" : "", p.source.slice(0, 12)]),
+    [
+      ["title", "THE LAMP"],
+      ["title", "By Asha Rao"],
+      ["verse", "Now the lamp"],
+      ["", "Mira walked "],
+    ],
+  );
+});

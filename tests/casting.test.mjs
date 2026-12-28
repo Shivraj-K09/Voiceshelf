@@ -97,3 +97,11 @@ test("only real voice names reach Sarvam", () => {
   for (const good of ["ratan", "ishita", "ratan_hi_latenight"]) assert.ok(isVoice(good));
   for (const bad of ["", "Ratan", "a b", "x".repeat(80), "../x", 4, null]) assert.ok(!isVoice(bad));
 });
+
+test("a tiger gets a deeper voice than a jackal, and both stay men", () => {
+  const man = { voiceHint: "male", age: "adult", tone: "bold" };
+  const [tiger] = rankedVoices("en", { ...man, depth: "very deep" }, new Set(["ratan"]));
+  const [jackal] = rankedVoices("en", { ...man, depth: "light" }, new Set(["ratan"]));
+  assert.ok(["varun", "aditya", "mani", "kabir", "mohit"].includes(tiger), tiger);
+  assert.ok(!["varun", "aditya", "mani", "kabir", "mohit"].includes(jackal), jackal);
+});
