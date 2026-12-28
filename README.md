@@ -67,14 +67,14 @@ When you choose to hear every word, or a scene could not be written as a play, t
 
 ## What works today
 
-| Feature                                          | Status                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------- |
-| English and 10 Indian languages                  | Works                                                          |
-| Your own PDF, EPUB, DOCX or TXT with a full cast | Works                                                          |
-| Books and progress saved on your device          | Works                                                          |
-| Pause and ask, without spoilers                  | The screen is ready with sample answers. Real answers are next |
-| Asking by voice with Saaras                      | Planned                                                        |
-| Scanned books with Document AI                   | Planned                                                        |
+| Feature                                          | Status                                                          |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| English and 10 Indian languages                  | Works                                                           |
+| Your own PDF, EPUB, DOCX or TXT with a full cast | Works                                                           |
+| Books and progress saved on your device          | Works                                                           |
+| Pause and ask, without spoilers                  | Working with your key. It answers only from what you have heard |
+| Asking by voice with Saaras                      | Built, still being tested                                       |
+| Scanned books with Document AI                   | Planned                                                         |
 
 ## Run it yourself
 

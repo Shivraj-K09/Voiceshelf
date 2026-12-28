@@ -93,7 +93,6 @@ export type Book = {
   timeline: [CastId, number][];
   /** The first answer is the one a spoken question gets. */
   answers: Answer[];
-  hindiAnswer?: Answer;
 };
 
 /** The sample has real audio, so `useNarration` fills in its times from the clips. */

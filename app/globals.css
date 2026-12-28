@@ -305,13 +305,17 @@
     display: none;
   }
 
-  .narrator-panel:has(input:focus) {
+  /* A long answer keeps its buttons in view. */
+  .narrator-panel:has(.narrator-answer) {
+    height: min(28rem, 68dvh);
+  }
+  .narrator-panel:has(.narrator-input input:focus) {
     height: min(11rem, 85dvh);
   }
-  .narrator-panel:has(input:focus) .narrator-body {
+  .narrator-panel:has(.narrator-input input:focus) .narrator-body {
     display: none;
   }
-  .narrator-panel:has(input:focus) footer > div {
+  .narrator-panel:has(.narrator-input input:focus) footer > div {
     display: none;
   }
 }

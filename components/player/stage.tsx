@@ -18,11 +18,13 @@ function SpeakerName({ line, className, members }: { members: typeof cast; line:
   const Icon = line.interrupted ? CornerDownRightIcon : AudioLinesIcon;
   return (
     <p
-      className={cn("flex items-center gap-2 font-extrabold", className)}
+      className={cn("flex flex-wrap items-center gap-x-2 font-extrabold", className)}
       style={{ color: line.interrupted ? "var(--muted-foreground)" : ink }}
     >
-      <Icon className="size-[1.05em]" aria-hidden />
-      {members === cast && line.speaker === "stranger" ? "The stranger" : name}
+      <span className="flex items-center gap-2">
+        <Icon className="size-[1.05em] shrink-0" aria-hidden />
+        {members === cast && line.speaker === "stranger" ? "The stranger" : name}
+      </span>
       {/* Who they are, in people's own books: "Tara's grandfather". */}
       {members !== cast && role && <span className="text-[0.8em] font-medium text-muted-foreground">{role}</span>}
     </p>
@@ -69,7 +71,7 @@ export function SpokenLines({
   const translated = translate(line, language);
   return (
     <div className="stagger flex w-full max-w-376 flex-col items-center text-center">
-      <SpeakerName members={members} line={line} className="text-lg lg:text-[1.5625rem]" />
+      <SpeakerName members={members} line={line} className="justify-center text-lg lg:text-[1.5625rem]" />
       <p
         lang={translated ? language : undefined}
         className={cn(

@@ -25,3 +25,18 @@ export const englishName = (language: Language) => list[language].english;
 
 /** True when the text has letters of this language's script. */
 export const writtenIn = (language: Language, text: string) => list[language].script.test(text);
+
+/** The answer to a question about something that comes later in the book. */
+export const untold: Record<Language, string> = {
+  en: "The story has not told us that yet.",
+  hi: "कहानी ने अभी तक यह नहीं बताया है।",
+  te: "కథ ఇంకా ఆ విషయం చెప్పలేదు.",
+  ta: "கதை இன்னும் அதைச் சொல்லவில்லை.",
+  kn: "ಕಥೆ ಇನ್ನೂ ಅದನ್ನು ಹೇಳಿಲ್ಲ.",
+  ml: "കഥ ഇതുവരെ അത് പറഞ്ഞിട്ടില്ല.",
+  bn: "গল্পে এখনও সেটা বলা হয়নি।",
+  mr: "गोष्टीत अजून ते सांगितलेलं नाही.",
+  gu: "વાર્તામાં હજી એ કહેવાયું નથી.",
+  pa: "ਕਹਾਣੀ ਨੇ ਅਜੇ ਤੱਕ ਇਹ ਨਹੀਂ ਦੱਸਿਆ।",
+  od: "ଗପରେ ଏପର୍ଯ୍ୟନ୍ତ ତାହା କୁହାଯାଇନାହିଁ।",
+};

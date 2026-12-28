@@ -5,16 +5,18 @@ import { storageMessage, saveProgress } from "@/lib/books/storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Music2Icon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
+import { MessageCircleIcon, Music2Icon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
 import { loadBook, saveBook, type StoredBook } from "@/lib/books/library";
-import { restoreCast } from "@/lib/voices/casting";
+import { initialCast, restoreCast } from "@/lib/voices/casting";
 import { ClipBuffer, level, remainingBeat, rhythm, type Clip } from "@/lib/voices/playback";
 import { beat, direct } from "@/lib/play/narrator";
 import { shelfAt } from "@/lib/play/speakers";
 import { rupeesLeft, trialSeconds } from "@/lib/play/whole-book";
+import { completed, listenerHistory, type Heard } from "@/lib/play/story-record";
 import { nextStep, sessionKeys, type Narration } from "@/lib/play/prepare";
 import { cast, type CastId, type Scene } from "@/lib/demo/demo-books";
 import type { CharacterKind } from "@/components/shared/character";
+import { AskNarrator, type Prepared } from "./ask-narrator";
 import { PlayerHeader } from "./demo-player";
 import { SpokenLines, Stage } from "./stage";
 import { KeyField } from "@/components/shared/screen";
@@ -77,9 +79,16 @@ const loadLine = (i: number) =>
   });
 
 /** A book the app has already played, for everybody to hear. It needs no key, and nothing is saved. */
+type SampleBook = Narration & {
+  /** Questions with recorded answers. Each is offered once its line has been heard. */
+  answers?: (Prepared & { after: number })[];
+  /** People of the book who come after this part. */
+  later?: string[];
+};
+
 export function SamplePlayer() {
   const visit = useRouter().bfcacheId;
-  const [narration, setNarration] = useState<Narration>();
+  const [narration, setNarration] = useState<SampleBook>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -107,7 +116,7 @@ export function SamplePlayer() {
       </main>
     );
   const record = { id: "sample", title: "The Jungle Book", added: 0, file: new File([], "") };
-  return <Performance key={visit} record={record} initial={narration} sample />;
+  return <Performance key={visit} record={record} initial={narration} sample={narration} />;
 }
 
 const palette = Object.values(cast).filter((member) => member !== cast.narrator && member !== cast.eli);
@@ -169,7 +178,7 @@ function audible(parts: Narration["parts"], position: number, by: 1 | -1 = 1) {
 /** The words of a line in a play. Its voice hurries over full stops, so the player needs to know where they are. */
 const performed = (part?: Narration["parts"][number]) => (part?.play ? part.say || part.text : "");
 
-function Performance({ record, initial, sample }: { record: StoredBook; initial: Narration; sample?: boolean }) {
+function Performance({ record, initial, sample }: { record: StoredBook; initial: Narration; sample?: SampleBook }) {
   const [book, setBook] = useState(() => {
     const parts = direct(initial.parts, initial.passages, sample ? initial.parts.length : initial.clips.length);
     return {
@@ -194,6 +203,13 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
   const persisted = useRef(initial);
   const latest = useRef(0);
   const completedTurns = useRef(new Set<number>());
+  /** Lines that were played to the end. Skipping ahead is not hearing, so a question never spoils what was skipped. */
+  const heard = useRef<Heard>(record.heard ?? []);
+  const [asking, setAsking] = useState<{ session: number; open: boolean; heard: Heard }>({
+    session: 0,
+    open: false,
+    heard: [],
+  });
   const [library, setLibrary] = useState(false);
   const [speed, setSpeed] = useState(1);
   const audio = useRef<HTMLAudioElement>(null);
@@ -206,6 +222,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(rest.current), []);
   const { scene, members } = makeStage(book, index);
+  if (sample) scene.place = "Free sample";
 
   function remember(position: number) {
     if (sample) return;
@@ -447,6 +464,13 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     setPlaying(false);
   }
 
+  function askStory() {
+    pause();
+    // The line on the screen has been read, even when its voice is not finished.
+    const until = clip ? completed(heard.current, index) : heard.current;
+    setAsking(({ session }) => ({ session: session + 1, open: true, heard: until }));
+  }
+
   function resume() {
     if (finished) go(0);
     else if (clip && ready?.source === clip && audio.current?.ended && (!partnerClip || partnerAudio.current?.ended)) {
@@ -460,6 +484,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     if (!playing || !ready || ready.source !== clip) return;
     if (!audio.current?.ended || (partnerClip && !partnerAudio.current?.ended)) return;
     completedTurns.current.add(index);
+    heard.current = completed(heard.current, index);
     remember(index);
     const next = audible(book.parts, index + 1);
     clearTimeout(rest.current);
@@ -479,9 +504,33 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     setBook((current) => ({ ...current, index: position }));
   }
 
+  const closeAsk = () => setAsking((current) => ({ ...current, open: false }));
+  const told = asking.session ? listenerHistory(book, asking.heard, clips.length) : [];
+  // Everything up to this line, also what was skipped. Nothing that comes after it.
+  const passed = asking.session ? listenerHistory(book, [[0, index + 1]], clips.length) : [];
+  const known = (lines: typeof told) => {
+    const met = new Set(lines.flatMap(({ speaker, partner }) => [speaker, partner]));
+    const mentioned = lines.map(({ text }) => text).join(" ");
+    return {
+      heard: lines.map(({ speaker, partner, text }) => ({
+        speaker: partner ? speaker + " and " + partner : speaker,
+        text,
+      })),
+      later: [...(registry ?? []).map((person) => person.name), ...(sample?.later ?? [])]
+        .filter((name) => !met.has(name) && !mentioned.includes(name))
+        .slice(0, 200),
+    };
+  };
+  const turns = new Set(told.map(({ turn }) => turn));
+  const missed = passed.some(({ turn }) => !turns.has(turn));
+  const about = told.findLast(({ speaker }) => speaker !== "Narrator")?.speaker;
+  const questions: Prepared[] = sample?.answers
+    ? sample.answers.filter(({ after }) => told.some(({ turn }) => turn === after)).reverse()
+    : [...(about ? [{ question: `Who is ${about}?` }] : []), { question: "What has happened so far?" }];
+
   return (
-    <div className="story-player flex min-h-dvh flex-col">
-      <PlayerHeader book={record} scene={scene} closeHref="/books" paused={!playing && !finished}>
+    <div className="story-player flex min-h-dvh flex-col" data-asking={asking.open}>
+      <PlayerHeader book={record} scene={scene} closeHref="/books" paused={!playing && !finished && !asking.open}>
         {sample ? (
           <Link href="/add" className={cn(buttonVariants({ variant: "soft", size: "pill-sm" }), "px-4")}>
             Add your book
@@ -678,6 +727,20 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
               {speed}×
             </Button>
           </div>
+          {clip && (
+            <Button
+              variant={asking.open ? "ink" : "sun"}
+              size="pill-sm"
+              className="mt-5 h-13"
+              onClick={() => {
+                if (!asking.open) return askStory();
+                closeAsk();
+                resume();
+              }}
+            >
+              {asking.open ? <PlayIcon /> : <MessageCircleIcon />} {asking.open ? "Back to story" : "Pause and ask"}
+            </Button>
+          )}
           {hasMusic && (
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <Button
@@ -709,6 +772,26 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
           )}
         </div>
       </main>
+      <AskNarrator
+        key={asking.session}
+        open={asking.open}
+        language={language}
+        place={"page " + passages[index].page}
+        {...known(told)}
+        skipped={missed ? known(passed) : undefined}
+        voice={(assignments[0] ?? initialCast(language)[0]).voice}
+        prepared={questions}
+        apiKey={key}
+        onKey={(value) => {
+          sessionKeys.set(record.id, value);
+          setKey(value);
+        }}
+        onBack={() => {
+          closeAsk();
+          resume();
+        }}
+        onClose={closeAsk}
+      />
     </div>
   );
 }

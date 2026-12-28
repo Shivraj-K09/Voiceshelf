@@ -20,7 +20,9 @@ import {
   XIcon,
 } from "lucide-react";
 import { cn } from "cn";
-import { AskNarrator, askSteps, type AskStep } from "./ask-narrator";
+import { AskNarrator } from "./ask-narrator";
+import { sessionKeys } from "@/lib/play/prepare";
+import { initialCast } from "@/lib/voices/casting";
 import { Jacket } from "@/components/books/book-cover";
 import { Portrait } from "@/components/shared/character";
 import { Logo, topBar } from "@/components/shared/logo";
@@ -104,9 +106,8 @@ function PlayerScreen({ slug }: { slug: string }) {
   const [nextLanguage, setNextLanguage] = useState<Language>("hi");
   const [speed, setSpeed] = useState("1×");
   const [skipTo, setSkipTo] = useState("14:35");
-  const requestedStep = address.get("step") as AskStep;
   const [askSession, setAskSession] = useState(0);
-  const [askStep] = useState<AskStep>(askSteps.includes(requestedStep) ? requestedStep : "start");
+  const [apiKey, setApiKey] = useState(() => sessionKeys.get("sample") ?? "");
 
   // The last panel stays in place while it slides away.
   const panelOpen = panelViews.has(view);
@@ -484,10 +485,22 @@ function PlayerScreen({ slug }: { slug: string }) {
       <AskNarrator
         key={askSession}
         open={view === "ask"}
-        book={book}
-        scene={scene}
         language={language}
-        firstStep={askStep}
+        place={scene.place + " · " + scene.at}
+        heard={book.scenes.slice(0, index + 1).flatMap(({ lines }) =>
+          lines.map((line) => ({
+            speaker: cast[line.speaker].name,
+            text: (language !== "en" && line.translations?.[language]) || line.text,
+          })),
+        )}
+        later={[]}
+        voice={initialCast(language)[0].voice}
+        prepared={language === "en" ? book.answers : book.answers.map(({ question }) => ({ question }))}
+        apiKey={apiKey}
+        onKey={(key) => {
+          sessionKeys.set("sample", key);
+          setApiKey(key);
+        }}
         onBack={replayLine}
         onClose={close}
       />
