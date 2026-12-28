@@ -141,6 +141,16 @@ export function splitPage(text: string, page: number): Passage[] {
   return passages;
 }
 
+/** A PDF whose pages are pictures. `known` holds the few pages that do have text. */
+export class PicturesOnly extends Error {
+  constructor(
+    readonly total: number,
+    readonly known: Record<number, string>,
+  ) {
+    super("No text in this file");
+  }
+}
+
 async function readPages(file: File, signal: AbortSignal) {
   if (/\.txt$/i.test(file.name)) return [await file.text()];
   if (/\.(epub|docx)$/i.test(file.name)) {
@@ -189,6 +199,11 @@ async function readPages(file: File, signal: AbortSignal) {
       );
       page.cleanup();
     }
+    // Some scans carry a short stamp on every page, such as the name of a library.
+    const known = Object.fromEntries(
+      pages.flatMap((text, i) => ((text.match(/\p{L}/gu)?.length ?? 0) >= 25 ? [[i, text]] : [])),
+    );
+    if (Object.keys(known).length < pages.length / 2) throw new PicturesOnly(pages.length, known);
     return pages;
   } finally {
     await task.destroy();
@@ -196,7 +211,10 @@ async function readPages(file: File, signal: AbortSignal) {
 }
 
 export async function extractStory(file: File, language: Language, signal: AbortSignal): Promise<Narration> {
-  const pages = await readPages(file, signal);
+  return buildStory(await readPages(file, signal), language);
+}
+
+export function buildStory(pages: string[], language: Language): Narration {
   const passages = pages.flatMap((text, i) => splitPage(text, i + 1));
   if (!passages.length) throw new Error("No readable text");
   passages.forEach((p, sourceId) => {

@@ -52,7 +52,8 @@ const questions = [
   },
   {
     question: "Which files can I add?",
-    answer: "PDF, EPUB, DOCX and TXT. A PDF needs text you can select, so scanned pages don't work yet.",
+    answer:
+      "PDF, EPUB, DOCX and TXT. Scanned PDFs and photos of the pages work too. Sarvam reads the words on them first, for about ₹0.50 a page.",
   },
   { question: "Is my key saved?", answer: "No. Your key stays in this tab and is gone when you close it." },
   { question: "Are the voices real people?", answer: "No. Every voice is AI, made with Sarvam." },

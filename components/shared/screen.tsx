@@ -238,11 +238,11 @@ export function SlidingPill({ index, count, gap }: { index: number; count: numbe
 export const pillOption =
   "relative rounded-full transition-colors duration-300 before:absolute before:inset-0 before:-z-2 before:rounded-full before:bg-secondary before:transition-colors";
 
-type LanguageChoiceProps = { value: Language; onChange: (language: Language) => void };
+type LanguageChoiceProps = { value: Language; onChange: (language: Language) => void; label?: string };
 
-export function LanguageChoice({ value, onChange }: LanguageChoiceProps) {
+export function LanguageChoice({ value, onChange, label = "Listen in" }: LanguageChoiceProps) {
   return (
-    <div role="group" aria-label="Listen in" className="relative isolate grid grid-cols-3 gap-2.25">
+    <div role="group" aria-label={label} className="relative isolate grid grid-cols-3 gap-2.25">
       <SlidingPill index={languages.findIndex(({ code }) => code === value)} count={languages.length} gap="0.5625rem" />
       {languages.map(({ code, name }) => (
         <button

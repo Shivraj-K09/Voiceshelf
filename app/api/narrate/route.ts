@@ -7,6 +7,7 @@ import { speak } from "@/lib/voices/sarvam";
 import { ages, depths, kinds, tones, isVoice } from "@/lib/voices/casting";
 import { feels, findPieces, readPlan, tooMuch, trimPlan, type Cue } from "@/lib/play/music";
 import { spoils, supported } from "@/lib/play/ask";
+import { pageText } from "@/lib/books/scan";
 import { noteKinds } from "@/lib/play/memory";
 import { actions, paces } from "@/lib/play/plan-and-turns";
 import { performanceReadings, readings, sceneReading, vote } from "@/lib/play/speakers";
@@ -155,7 +156,21 @@ const hearInput = base.extend({
   type: z.string().regex(/^audio\/[a-z0-9.+-]{2,20}$/),
   names: z.array(name).max(50),
 });
+const scanInput = base.extend({
+  scan: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(4_200_000)
+        .regex(/^[A-Za-z0-9+/]+=*$/),
+    )
+    .min(1)
+    .max(8),
+  job: z.uuid(),
+});
 const input = z.union([
+  scanInput,
   askInput,
   hearInput,
   playInput,
@@ -540,6 +555,49 @@ async function writeDown({ key, recording, type, names }: z.infer<typeof hearInp
   return Response.json({ question: (transcript ?? "").trim().slice(0, 400) }, { headers });
 }
 
+/** Reads pictures of pages with Document AI. A page it could not read comes back as null. */
+async function readScan({ key, language, scan, job }: z.infer<typeof scanInput>, signal: AbortSignal) {
+  const client = new SarvamAIClient({ apiSubscriptionKey: key });
+  const options = { maxRetries: 2, abortSignal: signal, timeoutInSeconds: 60 };
+  const { job_id } = await client.docAi.parse(
+    {
+      file: scan.map((page, i) => ({
+        data: Buffer.from(page, "base64"),
+        filename: `page-${i + 1}.jpg`,
+        contentType: "image/jpeg",
+      })),
+      language: `${language}-IN`,
+      output_format: "json",
+      "Idempotency-Key": job,
+    },
+    options,
+  );
+  const end = Date.now() + 270_000;
+  let status = "pending";
+  let results: SarvamAI.DocAiGetResultsResponse;
+  try {
+    while (!["completed", "partially_completed", "failed", "rejected"].includes(status)) {
+      if (Date.now() > end) return fail(504);
+      await new Promise((done) => setTimeout(done, 2000));
+      signal.throwIfAborted();
+      ({ status } = await client.docAi.getStatus(job_id, {}, options));
+    }
+    if (status === "failed" || status === "rejected") return fail(502);
+    results = await client.docAi.getResults(job_id, {}, options);
+  } catch {
+    // The job goes on without us. Asking again with the same name finds it, and does not cost more.
+    return fail(504);
+  }
+  if (results.type !== "digitise") return fail(502);
+  const pages: (string | null)[] = scan.map(() => null);
+  results.documents.forEach(({ filename, pages: found }, i) => {
+    const number = Number(/page-(\d+)/.exec(filename ?? "")?.[1] ?? i + 1) - 1;
+    const read = found?.filter(({ status, blocks }) => blocks && status !== "failed");
+    if (number in pages && read?.length) pages[number] = pageText(read.flatMap(({ blocks }) => blocks ?? []));
+  });
+  return pages.every((page) => page === null) ? fail(502) : Response.json({ pages }, { headers });
+}
+
 /** Plans where music comes and goes, then picks a real piece for each moment. lib/play/music.ts has the rules. */
 async function chooseMusic({ key, music, scene, used }: z.infer<typeof musicInput>, signal: AbortSignal) {
   const client = new SarvamAIClient({ apiSubscriptionKey: key });
@@ -776,6 +834,7 @@ export async function POST(request: Request) {
   const { key, language } = data;
   try {
     if ("question" in data) return await answerQuestion(data, request.signal);
+    if ("scan" in data) return await readScan(data, request.signal);
     if ("recording" in data) return await writeDown(data, request.signal);
     if ("music" in data) return await chooseMusic(data, request.signal);
     if ("play" in data) return await writePlay(data, request.signal);
