@@ -428,3 +428,10 @@ test("the editor's scenes stay together: a few whole stretches, not many small b
   const alone = chosen.filter((i) => !chosen.includes(i - 1) && !chosen.includes(i + 1));
   assert.deepEqual(alone, []);
 });
+
+test("a stretch that is too long keeps its beginning instead of falling to pieces", () => {
+  const scenes = Array.from({ length: 70 }, (_, i) => ({ from: i, to: i + 1, letters: 1600, weight: 4, gist: "" }));
+  const keep = [0, ...Array.from({ length: 18 }, (_, i) => i + 3), 40, 41, 42, 60, 61, 62];
+  const chosen = chooseScenes(scenes, "half", keep);
+  for (const i of [0, 3, 4, 5, 6, 7, 60, 61, 62]) assert.ok(chosen.has(i), "scene " + i);
+});

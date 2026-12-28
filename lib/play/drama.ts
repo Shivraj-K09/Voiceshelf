@@ -46,6 +46,15 @@ const withoutNoise = (say: string) =>
     .trim()
     .replace(/(^|[.!?]\s+)(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase());
 
+/** The writer sometimes describes somebody with a word of its own. Then the notes from the whole book decide. */
+function kindFromNotes({ tone, depth, nature = "" }: Partial<Person>): Kind {
+  if (/\b(?:cruel|evil|menacing|ruthless|vicious|murderous|dangerous|villain)/i.test(nature)) return "dangerous";
+  if (tone === "intense" && depth?.includes("deep")) return "dangerous";
+  if (/\b(?:loving|caring|motherly|tender)\b/i.test(nature)) return "loving";
+  if (/\bwise\b/i.test(nature)) return "wise";
+  return "ordinary";
+}
+
 /** A voice sounds best with whole thoughts, so a very long speech is only cut between sentences. */
 function breaths(say: string) {
   const list: string[] = [];
@@ -131,7 +140,7 @@ export function readDrama(answer: string, text: string, known: Person[], languag
     const sure = old.voiceHint && old.voiceHint !== "unknown";
     return {
       ...old,
-      kind: old.kind ?? fresh.kind ?? "ordinary",
+      kind: old.kind ?? fresh.kind ?? kindFromNotes(old),
       voiceHint: sure ? old.voiceHint : (fresh.voiceHint ?? "unknown"),
       age: old.age && old.age !== "unknown" ? old.age : (fresh.age ?? old.age),
     };

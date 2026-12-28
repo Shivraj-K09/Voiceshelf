@@ -155,7 +155,7 @@ function PlayerScreen({ slug }: { slug: string }) {
 
   const step = (by: 1 | -1) => {
     if (view === "ask") close();
-    if (by === 1 && index === book.scenes.length - 1) return open(slug === "night-signal" ? "chapter-end" : "finished");
+    if (by === 1 && index === book.scenes.length - 1) return open("finished");
     setIndex(Math.max(0, index + by));
   };
 
@@ -254,7 +254,7 @@ function PlayerScreen({ slug }: { slug: string }) {
       return (
         <Screen closeHref="/books">
           <Notice
-            art={<Jacket label="Night" title="Signal" className="h-42.5 lg:h-59.25" />}
+            art={<Jacket label="The Last" title="Train" className="h-42.5 lg:h-59.25" />}
             title="Save your place?"
             actions={
               <>

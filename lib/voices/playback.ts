@@ -1,3 +1,5 @@
+import { addPauses } from "./pauses";
+
 // Playback copies only. Keep the original recording for replay and voice changes.
 export type Clip = { blob: Blob; lead: number; tail: number; duration: number };
 export type Rhythm = "quick" | "normal" | "hold";
@@ -142,14 +144,15 @@ function wave(pcm: Float32Array, rate: number) {
   return new Blob([data.buffer], { type: "audio/wav" });
 }
 
-async function prepare(blob: Blob, mode: Rhythm, target: number): Promise<Clip> {
+async function prepare(blob: Blob, mode: Rhythm, target: number, text: string): Promise<Clip> {
   try {
     const decoder = new OfflineAudioContext(1, 1, 24000);
     const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());
     if (decoded.numberOfChannels === 1) {
       const result = shorten(decoded.getChannelData(0), decoded.sampleRate, mode);
       if (result) {
-        const { pcm, lead, tail } = result;
+        const { lead, tail } = result;
+        const pcm = text ? addPauses(text, result.pcm, decoded.sampleRate) : result.pcm;
         even(pcm, decoded.sampleRate, target);
         // Someone cuts in after a quick line, so it gets less time to ring.
         const ring = mode === "quick" ? 80 : 220;
@@ -169,13 +172,14 @@ async function prepare(blob: Blob, mode: Rhythm, target: number): Promise<Clip> 
 }
 
 export class ClipBuffer {
-  private cache = new Map<Blob, { mode: Rhythm; target: number; clip: Promise<Clip> }>();
-  get(blob: Blob, mode: Rhythm, target = 1) {
+  private cache = new Map<Blob, { mode: Rhythm; target: number; text: string; clip: Promise<Clip> }>();
+  /** `text` gives its full stops a real pause. Leave it out to keep the pauses as they were recorded. */
+  get(blob: Blob, mode: Rhythm, target = 1, text = "") {
     const entry = this.cache.get(blob);
-    if (entry?.mode === mode && entry.target === target) return entry.clip;
+    if (entry?.mode === mode && entry.target === target && entry.text === text) return entry.clip;
     if (this.cache.size >= 6) this.cache.delete(this.cache.keys().next().value!);
-    const clip = prepare(blob, mode, target);
-    this.cache.set(blob, { mode, target, clip });
+    const clip = prepare(blob, mode, target, text);
+    this.cache.set(blob, { mode, target, text, clip });
     return clip;
   }
 }

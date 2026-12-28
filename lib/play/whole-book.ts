@@ -288,8 +288,22 @@ export function chooseScenes(scenes: Scene[], length: Length, keep: number[] = [
     const size = (list: number[]) => list.reduce((sum, i) => sum + cost(i), 0);
     const [opening, ...rest] = stretches;
     const ending = rest.pop();
-    for (const list of [opening, ending, ...rest.sort((a, b) => strength(b) - strength(a))])
-      if (list && used + size(list) <= room) for (const i of list) add(i);
+    // A stretch may be longer than the play has room for. It keeps its beginning, because the rest makes no sense without
+    // it, and the ending of the book keeps its end. Before, a long stretch was left out as a whole.
+    const most = room * 0.4;
+    const shorter = (list: number[], fromEnd = false) => {
+      const part = [...list];
+      while (part.length > 1 && size(part) > most)
+        if (fromEnd) part.shift();
+        else part.pop();
+      return part;
+    };
+    const parts = [
+      shorter(opening),
+      ...(ending ? [shorter(ending, true)] : []),
+      ...rest.map((list) => shorter(list)).sort((a, b) => strength(b) - strength(a)),
+    ];
+    for (const list of parts) if (used + size(list) <= room) for (const i of list) add(i);
   }
   add(first, true);
   add(last, true);

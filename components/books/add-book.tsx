@@ -61,8 +61,8 @@ export function AddBook() {
 function AddBookSteps() {
   const router = useRouter();
   const [step, setStep] = useState<Step>((useSearchParams().get("step") as Step) ?? "file");
-  const [file, setFile] = useState("Night Signal.pdf");
-  const [title, setTitle] = useState("Field Notes");
+  const [file, setFile] = useState("The Jungle Book.txt");
+  const [title, setTitle] = useState("The Jungle Book");
   const [language, setLanguage] = useState<Language>("en");
   const [key, setKey] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
@@ -347,7 +347,7 @@ function AddBookSteps() {
             }}
           >
             <div className="flex items-center gap-5 border-b pb-7 lg:gap-7.5 lg:pb-7.5">
-              <ShelfJacket title={coverId ? title : "Night Signal"} image={artwork} className="h-28 lg:h-34.75" />
+              <ShelfJacket title={title} image={artwork} className="h-28 lg:h-34.75" />
               <div className="min-w-0">
                 <h2 className="truncate text-[1.4375rem] font-bold lg:text-[2.0625rem]">{file}</h2>
                 <Button type="button" variant="link" size="text" className="px-0" onClick={() => setStep("file")}>
@@ -475,11 +475,7 @@ function AddBookSteps() {
     case "preparing":
       return (
         <Screen key={step}>
-          <ShelfJacket
-            title={coverId ? title : "Night Signal"}
-            image={artwork}
-            className="mt-12 h-36.5 lg:mt-14 lg:h-51.75"
-          />
+          <ShelfJacket title={title} image={artwork} className="mt-12 h-36.5 lg:mt-14 lg:h-51.75" />
           <ScreenTitle className="mt-8 lg:mt-10">Preparing voices</ScreenTitle>
           <p className="mt-5 text-[1.0625rem] text-muted-foreground lg:text-[1.3125rem]">{file}</p>
           <ol className="mt-12 flex w-76 flex-col gap-6 text-left lg:mt-14 lg:w-118.5 lg:gap-9">

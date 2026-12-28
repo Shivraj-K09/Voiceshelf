@@ -2,53 +2,55 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  CheckIcon,
-  EllipsisIcon,
-  ListIcon,
-  LoaderCircleIcon,
-  PlayIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { CheckIcon, EllipsisIcon, LoaderCircleIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { Logo, topBar } from "@/components/shared/logo";
 import { storageMessage } from "@/lib/books/storage";
 import { readCovers, removeBook } from "@/lib/books/library";
 import { Jacket, ShelfJacket } from "./book-cover";
 import { Panel, PanelList, PanelMessage, PanelRow } from "@/components/shared/panel";
-import { GroupPhoto, KeyField, Lead, MainAction, Meta, Notice, Screen, TextAction } from "@/components/shared/screen";
+import { GroupPhoto, Lead, MainAction, Notice, Screen, TextAction } from "@/components/shared/screen";
 import { Button } from "@/components/ui/button";
-import { books as stories, chapters } from "@/lib/demo/demo-books";
 
 const savedBooks = [
-  { slug: "night-signal", at: "9:18", color: "#192450", label: "Night", title: "Signal" },
-  { slug: "field-notes", at: "9:18", color: "#1e4d3b", label: "Field", title: "Notes" },
-  { slug: "the-last-train", at: null, color: "#763860", label: "The Last", title: "Train" },
-].map(({ slug, at, color, label, title }) => {
-  const story = stories[slug];
-  const scene = story.scenes.find((item) => item.at === at);
-  return {
-    slug,
-    title: story.shortTitle ?? story.title,
-    detail: scene ? scene.place + "  ·  " + scene.at : "Finished",
-    place: scene?.place,
-    at,
-    progress: scene?.heard ?? 100,
-    finished: !at,
-    action: at ? "Continue listening" : "Listen again",
-    href: "/listen/" + slug + (at ? "?at=" + at : ""),
+  {
+    slug: "the-jungle-book",
+    title: "The Jungle Book",
+    place: "Free sample",
+    detail: "Free sample",
+    progress: 0,
+    finished: false,
+    action: "Start listening",
+    href: "/listen/the-jungle-book",
     cover: (
       <Jacket
-        label={label}
-        title={title}
-        color={color}
-        expression={slug === "field-notes" ? "curious" : at ? "smile" : "wink"}
+        label="The Jungle"
+        title="Book"
+        color="#1e4d3b"
+        expression="curious"
         className="w-full drop-shadow-[0.18rem_0.3rem_0.12rem_#44261425]"
       />
     ),
-  };
-});
+  },
+  {
+    slug: "the-last-train",
+    title: "The Last Train",
+    place: "Free sample",
+    detail: "Free sample",
+    progress: 0,
+    finished: false,
+    action: "Start listening",
+    href: "/listen/the-last-train",
+    cover: (
+      <Jacket
+        label="The Last"
+        title="Train"
+        color="#763860"
+        expression="smile"
+        className="w-full drop-shadow-[0.18rem_0.3rem_0.12rem_#44261425]"
+      />
+    ),
+  },
+];
 
 type SavedBook = (typeof savedBooks)[number];
 
@@ -84,7 +86,6 @@ const previewBooks = [
     finished: progress === 100,
     detail: progress === 100 ? "Finished" : place,
     place,
-    at: null,
     href: "",
     cover: (
       <Jacket
@@ -125,7 +126,6 @@ function LibraryScreen() {
           slug: "cover:" + id,
           title,
           progress: progress ?? 0,
-          at: null,
           finished: progress === 100,
           action: progress === 100 ? "Listen again" : progress ? "Continue listening" : "Start listening",
           place: page ? "Page " + page : saved ? "Saved" : "Cover only",
@@ -148,53 +148,15 @@ function LibraryScreen() {
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<SavedBook>();
   const [panel, setPanel] = useState<"options" | "remove">();
-  const [resuming, setResuming] = useState(address.has("resume"));
-  const [key, setKey] = useState("");
-  const [keyVisible, setKeyVisible] = useState(false);
 
   const [loading, startTransition] = useTransition();
   const [opening, setOpening] = useState("");
   const close = () => setPanel(undefined);
   const listen = (book: SavedBook) => {
     close();
-    if (book.slug === "night-signal") return setResuming(true);
     setOpening(book.slug);
     startTransition(() => router.push(book.href));
   };
-
-  if (resuming) {
-    const [book] = savedBooks;
-    return (
-      <Screen closeHref="/books">
-        <Notice
-          art={<Jacket label="Night" title="Signal" className="h-42.5 lg:h-59.25" />}
-          title="Enter your key"
-          form={
-            <div className="mt-8 w-full max-w-142.5">
-              <KeyField
-                value={key}
-                onChange={setKey}
-                visible={keyVisible}
-                onToggle={() => setKeyVisible(!keyVisible)}
-              />
-              <p className="mt-4.5 text-[0.9375rem] text-muted-foreground lg:text-lg">
-                A key is needed for new audio and answers. It stays in this tab.
-              </p>
-            </div>
-          }
-          actions={
-            <>
-              <MainAction href={book.href}>Resume chapter 12</MainAction>
-              <TextAction href={`${book.href}&offline`}>Play saved audio only</TextAction>
-            </>
-          }
-        >
-          <p className="text-lg font-bold lg:text-[1.75rem]">{book.title}</p>
-          <Meta className="mt-1 lg:text-xl">{book.detail}</Meta>
-        </Notice>
-      </Screen>
-    );
-  }
 
   if (books.length === 0) {
     return (
@@ -225,7 +187,6 @@ function LibraryScreen() {
   const book = visible.includes(active) ? active : visible[0];
   const busy = loading && opening === book.slug;
   const Action = busy ? LoaderCircleIcon : book.finished ? RotateCcwIcon : PlayIcon;
-  const chapter = chapters.find((entry) => "Chapter " + entry.number === book.place);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -335,10 +296,8 @@ function LibraryScreen() {
             ) : (
               <>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[0.8125rem] text-muted-foreground sm:text-[clamp(14px,0.975rem,1rem)]">
-                  <span>{book.finished ? "Finished" : chapter ? book.place + " · " + chapter.title : book.place}</span>
-                  <span className="font-bold text-leaf">
-                    {book.finished ? "100%" : (book.at ?? book.progress + "%")}
-                  </span>
+                  <span>{book.finished ? "Finished" : book.place}</span>
+                  <span className="font-bold text-leaf">{book.progress}%</span>
                 </div>
                 <div
                   className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-border"
@@ -370,7 +329,7 @@ function LibraryScreen() {
                 "Opening…"
               ) : (
                 <>
-                  <span className="sm:hidden">{book.finished ? "Replay" : "Continue"}</span>
+                  <span className="sm:hidden">{book.finished ? "Replay" : book.progress ? "Continue" : "Listen"}</span>
                   <span className="hidden sm:inline">{book.action}</span>
                 </>
               )}
@@ -383,20 +342,6 @@ function LibraryScreen() {
         <Panel open={panel === "options"} title={selected.title} onClose={close}>
           <PanelList>
             {selected.href && <PanelRow icon={PlayIcon} label={selected.action} onClick={() => listen(selected)} />}
-            {selected.slug === "night-signal" && (
-              <PanelRow
-                icon={ListIcon}
-                label="Chapters"
-                onClick={() => router.push(selected.href + "&view=chapters")}
-              />
-            )}
-            {selected.slug === "field-notes" && (
-              <PanelRow
-                icon={ListIcon}
-                label="Go to page"
-                onClick={() => router.push(selected.href + "&view=go-to-page")}
-              />
-            )}
             <PanelRow
               icon={Trash2Icon}
               label="Remove from device"

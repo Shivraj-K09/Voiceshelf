@@ -5,7 +5,7 @@ import { storageMessage, saveProgress } from "@/lib/books/storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
+import { Music2Icon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
 import { loadBook, saveBook, type StoredBook } from "@/lib/books/library";
 import { restoreCast } from "@/lib/voices/casting";
 import { ClipBuffer, level, remainingBeat, rhythm, type Clip } from "@/lib/voices/playback";
@@ -18,6 +18,7 @@ import type { CharacterKind } from "@/components/shared/character";
 import { PlayerHeader } from "./demo-player";
 import { SpokenLines, Stage } from "./stage";
 import { KeyField } from "@/components/shared/screen";
+import { useMusic } from "./use-music";
 import { VoiceLibrary } from "./voice-library";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn, displayHeading } from "@/lib/utils";
@@ -66,6 +67,47 @@ function Reader({ id }: { id: string }) {
       </main>
     );
   return <Performance record={record} initial={record.narration} />;
+}
+
+const sampleFolder = "/audio/the-jungle-book/";
+const loadLine = (i: number) =>
+  fetch(sampleFolder + i + ".mp3").then((response) => {
+    if (!response.ok) throw new Error("This line didn't load");
+    return response.blob();
+  });
+
+/** A book the app has already played, for everybody to hear. It needs no key, and nothing is saved. */
+export function SamplePlayer() {
+  const visit = useRouter().bfcacheId;
+  const [narration, setNarration] = useState<Narration>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    // The first lines are enough to begin. The others load while the listener hears them.
+    Promise.all([fetch(sampleFolder + "book.json").then((response) => response.json()), ...[0, 1, 2].map(loadLine)])
+      .then(([book, ...clips]) => active && setNarration({ ...book, clips, index: 0 }))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!narration)
+    return (
+      <main className="p-12 text-center" role="status">
+        {failed ? (
+          <>
+            The book didn&apos;t load.{" "}
+            <Button variant="link" size="text" onClick={() => location.reload()}>
+              Retry
+            </Button>
+          </>
+        ) : (
+          "Opening the book…"
+        )}
+      </main>
+    );
+  const record = { id: "sample", title: "The Jungle Book", added: 0, file: new File([], "") };
+  return <Performance key={visit} record={record} initial={narration} sample />;
 }
 
 const palette = Object.values(cast).filter((member) => member !== cast.narrator && member !== cast.eli);
@@ -124,9 +166,12 @@ function audible(parts: Narration["parts"], position: number, by: 1 | -1 = 1) {
   return Math.max(0, position);
 }
 
-function Performance({ record, initial }: { record: StoredBook; initial: Narration }) {
+/** The words of a line in a play. Its voice hurries over full stops, so the player needs to know where they are. */
+const performed = (part?: Narration["parts"][number]) => (part?.play ? part.say || part.text : "");
+
+function Performance({ record, initial, sample }: { record: StoredBook; initial: Narration; sample?: boolean }) {
   const [book, setBook] = useState(() => {
-    const parts = direct(initial.parts, initial.passages, initial.clips.length);
+    const parts = direct(initial.parts, initial.passages, sample ? initial.parts.length : initial.clips.length);
     return {
       ...initial,
       parts,
@@ -136,7 +181,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
         restoreCast(initial.language, initial.names, initial.parts.slice(0, initial.clips.length)),
     };
   });
-  const [savedOnly, setSavedOnly] = useState(useSearchParams().has("saved"));
+  const [savedOnly, setSavedOnly] = useState(useSearchParams().has("saved") || !!sample);
   const [playing, setPlaying] = useState(book.index < book.passages.length);
   const [key, setKey] = useState(() => sessionKeys.get(record.id) ?? "");
   const [draft, setDraft] = useState("");
@@ -163,6 +208,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
   const { scene, members } = makeStage(book, index);
 
   function remember(position: number) {
+    if (sample) return;
     const request = ++latest.current;
     const finishedTurns = [...completedTurns.current];
     saveProgress(record.id, position, finishedTurns)
@@ -297,6 +343,30 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
     key,
   ]);
 
+  // The next line of a sample. After a lost connection it tries again.
+  const loadedLines = clips.length;
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!sample || loadedLines >= total) return;
+    let active = true;
+    let again: ReturnType<typeof setTimeout>;
+    loadLine(loadedLines)
+      .then((clip) => {
+        if (active) setBook((current) => ({ ...current, clips: [...current.clips, clip] }));
+      })
+      .catch(() => {
+        if (active) again = setTimeout(() => setAttempt((count) => count + 1), 3000);
+      });
+    return () => {
+      active = false;
+      clearTimeout(again);
+    };
+  }, [sample, loadedLines, total, attempt]);
+
+  const [musicOn, setMusicOn] = useState(true);
+  const hasMusic = parts.slice(0, clips.length).some((part) => part.music);
+  const music = useMusic(parts, index, playing && !finished && !!clip, musicOn && !finished);
+
   const [buffer] = useState(() => new ClipBuffer());
   const [ready, setReady] = useState<{ source: Blob; partner?: Blob; tracks: Clip[] }>();
   const following = audible(parts, index + 1);
@@ -306,13 +376,15 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
     upcomingMode = rhythm(parts[following]);
   const loud = level(parts[index]),
     upcomingLoud = level(parts[following]);
+  const words = performed(parts[index]),
+    upcomingWords = performed(parts[following]);
   const preview = useRef<Clip[]>([]);
   useEffect(() => {
     if (!clip) return;
     const elements = [audio.current!, partnerAudio.current!];
     let active = true;
     const urls: string[] = [];
-    const requests = [buffer.get(clip, mode, loud)];
+    const requests = [buffer.get(clip, mode, loud, words)];
     if (partnerClip) requests.push(buffer.get(partnerClip, mode, loud));
     Promise.all(requests).then((tracks) => {
       if (!active) return;
@@ -330,13 +402,13 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
       });
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [buffer, clip, partnerClip, mode, loud]);
+  }, [buffer, clip, partnerClip, mode, loud, words]);
 
   useEffect(() => {
     preview.current = [];
     if (!upcoming || finished) return;
     let active = true;
-    const requests = [buffer.get(upcoming, upcomingMode, upcomingLoud)];
+    const requests = [buffer.get(upcoming, upcomingMode, upcomingLoud, upcomingWords)];
     if (duet) requests.push(buffer.get(duet, upcomingMode, upcomingLoud));
     Promise.all(requests).then((tracks) => {
       if (active) preview.current = tracks;
@@ -344,7 +416,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
     return () => {
       active = false;
     };
-  }, [buffer, upcoming, duet, upcomingMode, upcomingLoud, finished]);
+  }, [buffer, upcoming, duet, upcomingMode, upcomingLoud, upcomingWords, finished]);
 
   useEffect(() => {
     const tracks = partnerClip ? [audio.current!, partnerAudio.current!] : [audio.current!];
@@ -410,19 +482,25 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
   return (
     <div className="story-player flex min-h-dvh flex-col">
       <PlayerHeader book={record} scene={scene} closeHref="/books" paused={!playing && !finished}>
-        <Button
-          variant="soft"
-          size="pill-sm"
-          className="gap-1 px-4"
-          disabled={saving || !!storageError}
-          aria-label="Cast library"
-          onClick={() => {
-            pause();
-            setLibrary(true);
-          }}
-        >
-          Cast<span className="hidden md:inline"> library</span>
-        </Button>
+        {sample ? (
+          <Link href="/add" className={cn(buttonVariants({ variant: "soft", size: "pill-sm" }), "px-4")}>
+            Add your book
+          </Link>
+        ) : (
+          <Button
+            variant="soft"
+            size="pill-sm"
+            className="gap-1 px-4"
+            disabled={saving || !!storageError}
+            aria-label="Cast library"
+            onClick={() => {
+              pause();
+              setLibrary(true);
+            }}
+          >
+            Cast<span className="hidden md:inline"> library</span>
+          </Button>
+        )}
         <Link href="/books" className={cn(buttonVariants({ variant: "soft", size: "pill-sm" }), "px-4 max-md:hidden")}>
           My books
         </Link>
@@ -479,11 +557,13 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
             </section>
           ) : (
             <p role="status">
-              {!savedOnly && key && !error
-                ? "Preparing the next voice…"
-                : !clips.length
-                  ? "Preparation saved. Resume to create your first audio."
-                  : "You've reached the end of your saved audio."}
+              {sample
+                ? "Loading the next line…"
+                : !savedOnly && key && !error
+                  ? "Preparing the next voice…"
+                  : !clips.length
+                    ? "Preparation saved. Resume to create your first audio."
+                    : "You've reached the end of your saved audio."}
             </p>
           )}
         </div>
@@ -522,7 +602,7 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
               Prepare more with Sarvam credits
             </Button>
           )}
-          {(error || (!clip && !waiting && !key)) && (
+          {(error || (!sample && !clip && !waiting && !key)) && (
             <div className="mx-auto mb-4 max-w-lg space-y-3">
               <p role="alert">{error || "Enter your Sarvam key to prepare more audio."}</p>
               <KeyField value={draft} onChange={setDraft} visible={visible} onToggle={() => setVisible(!visible)} />
@@ -541,6 +621,11 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
                 Continue
               </Button>
             </div>
+          )}
+          {sample && finished && (
+            <Link href="/add" className={cn(buttonVariants({ size: "pill" }), "mb-6")}>
+              Hear your own book
+            </Link>
           )}
           <p className="mb-3 text-muted-foreground">
             {finished ? "Finished" : "Passage " + (index + 1) + " of " + total} · {scene.heard}%
@@ -593,6 +678,35 @@ function Performance({ record, initial }: { record: StoredBook; initial: Narrati
               {speed}×
             </Button>
           </div>
+          {hasMusic && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="text"
+                className="gap-1.5"
+                aria-pressed={musicOn}
+                onClick={() => setMusicOn(!musicOn)}
+              >
+                <Music2Icon className="size-4" />
+                Music {musicOn ? "on" : "off"}
+              </Button>
+              <span>
+                {music ? `“${music.title}”` : "Pieces"} by{" "}
+                <a className="underline" href="https://incompetech.com" target="_blank" rel="noreferrer">
+                  Kevin MacLeod
+                </a>
+                ,{" "}
+                <a
+                  className="underline"
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CC BY 4.0
+                </a>
+              </span>
+            </div>
+          )}
         </div>
       </main>
     </div>

@@ -16,24 +16,24 @@ Voiceshelf plays a book like a small stage play, in a language you like to liste
 
 ## Try it in one minute
 
-1. Open [tryvoiceshelf.vercel.app](https://tryvoiceshelf.vercel.app) and press **Hear a sample**. You don't need a key.
+1. Open [tryvoiceshelf.vercel.app](https://tryvoiceshelf.vercel.app) and press **Hear a sample**. You don't need a key. For a real play with music, open [The Jungle Book](https://tryvoiceshelf.vercel.app/listen/the-jungle-book).
 2. Change the language to Hindi or Telugu while it plays.
 3. To hear your own book, press **Add your book**, choose a file and paste a [Sarvam API key](https://indus.sarvam.ai).
 
-| Your own book | The sample in Telugu |
-|---|---|
+| Your own book                                                            | The sample in Telugu                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------ |
 | ![A story playing, with three characters on a shelf](docs/your-book.jpg) | ![The sample story playing in Telugu](docs/telugu.jpg) |
 
 ## How Sarvam is used
 
 Sarvam does the main work: it understands the story and speaks it.
 
-| Product | What it does | Where |
-|---|---|---|
-| **Sarvam 105B** | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
-| **Sarvam Prism** | Checks who says each line when a book is read line by line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
+| Product           | What it does                                                                                                                                                                                                    | Where                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Sarvam 105B**   | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language.                                                         | [`app/api/narrate/route.ts`](app/api/narrate/route.ts)                                           |
+| **Sarvam Prism**  | Checks who says each line when a book is read line by line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more.                                            | [`app/api/narrate/route.ts`](app/api/narrate/route.ts)                                           |
 | **Token Factory** | DeepSeek V4.1 Flash writes each scene again as a radio play, so people talk to each other and the narrator stays almost silent. If a scene fails our checks, the app makes it line by line with 105B and Prism. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts), [`lib/play/drama.ts`](lib/play/drama.ts) |
-| **Bulbul** | Speaks every line. Plays use the style voices of v4 Flash, chosen by what each person is like: a suspense voice for somebody dangerous, a stories voice for a loving mother. "Read every word" uses v3. | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts) |
+| **Bulbul**        | Speaks every line. Plays use the style voices of v4 Flash, chosen by what each person is like: a suspense voice for somebody dangerous, a stories voice for a loving mother. "Read every word" uses v3.         | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts)                                                   |
 
 ```mermaid
 flowchart LR
@@ -53,11 +53,13 @@ A film does not show every page, and neither does Voiceshelf. Sarvam 105B first 
 **What makes it sound like a play**
 
 - **Written for actors.** The voice only gets words, so the feeling has to be in the words. Each scene is written again as real talk: full sentences, people who want something from each other, and almost no narrator.
+- **Music that follows the story.** DeepSeek plans where music comes and goes, and picks one of 617 pieces by feeling, speed and instruments. More than half of a scene has no music, it leaves slowly under the next words, and a book never plays the same piece twice. You can turn it off.
+- **Room to breathe.** The voice hurries over full stops, so the player finds each one in the sound and gives it a real pause. No words are changed.
 - **A voice for each kind of person.** The app picks voices by character, and keeps them far apart in height, so you can tell people apart with closed eyes. It never bends a voice to show a feeling, because that sounded robotic in our listening tests.
 
 When you choose to hear every word, or a scene could not be written as a play, the app works line by line:
 
-- **Finding the speaker.** 105B answers in a strict format, three times at once, and the app keeps what most answers agree on. On a 112-line test story, it found the right speaker for about 94 to 96% of the lines. Then Sarvam Prism checks every line. In our test on *The Jungle Book*, all 85 answers it was at least 90% sure of were right.
+- **Finding the speaker.** 105B answers in a strict format, three times at once, and the app keeps what most answers agree on. On a 112-line test story, it found the right speaker for about 94 to 96% of the lines. Then Sarvam Prism checks every line. In our test on _The Jungle Book_, all 85 answers it was at least 90% sure of were right.
 - **A quiet narrator.** The narrator skips "said Mira", because you can already hear Mira.
 - **Pauses that mean something.** People answer in about a fifth of a second, so characters do too. Someone who hides, refuses or is hurt waits longer. Anger answers at once. Two long pauses never follow each other.
 - **Feelings in the voice.** Joy and fear are quicker and higher, sadness is slower, softer and lower, and a whisper stays a whisper. The changes are small, so each character still sounds like the same person.
@@ -65,15 +67,15 @@ When you choose to hear every word, or a scene could not be written as a play, t
 
 ## What works today
 
-| Feature | Status |
-|---|---|
-| Free sample in English, Hindi and Telugu | Works |
-| Your own PDF, EPUB, DOCX or TXT with a full cast | Works |
-| Books and progress saved on your device | Works |
-| Pause and ask, without spoilers | The screen is ready with sample answers. Real answers are next |
-| Asking by voice with Saaras | Planned |
-| Scanned books with Document AI | Planned |
-| Eight more Indian languages | Planned |
+| Feature                                          | Status                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| Free sample in English, Hindi and Telugu         | Works                                                          |
+| Your own PDF, EPUB, DOCX or TXT with a full cast | Works                                                          |
+| Books and progress saved on your device          | Works                                                          |
+| Pause and ask, without spoilers                  | The screen is ready with sample answers. Real answers are next |
+| Asking by voice with Saaras                      | Planned                                                        |
+| Scanned books with Document AI                   | Planned                                                        |
+| Eight more Indian languages                      | Planned                                                        |
 
 ## Run it yourself
 
@@ -128,23 +130,23 @@ lib/
   books/             Read a file, cut it into passages, save it on the device
   play/              Turn a book into a play (see below)
   voices/            Sarvam speech, choosing a voice, timing the audio
-  demo/              The free sample and the example books
+  demo/              The free sample
 tests/               One test file for each part of lib/
 scripts/             Records the voices of the free sample
 ```
 
 **How a book becomes a play**, in order. All of these are in [`lib/play/`](lib/play).
 
-| Step | File | What it does |
-|---|---|---|
-| 0 | `whole-book.ts` | Reads the whole book, notes the people and the main story, and chooses scenes for the length you pick |
-| 1 | `drama.ts` | Writes a scene again as a play and checks it. When that works, steps 2 to 6 are skipped |
-| 2 | `people.ts`, `speakers.ts` | Finds who is in the story and who says each line |
-| 3 | `memory.ts`, `story-record.ts` | Remembers what happened, who knows it and what was heard |
-| 4 | `plan-and-turns.ts` | Plans the scene, and lets lines join, split and interrupt |
-| 5 | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book |
-| 6 | `direction.ts`, `narrator.ts` | Decides how each line sounds and what the narrator reads |
-| | `prepare.ts` | Runs the steps, saves after each one and makes the audio |
+| Step | File                                  | What it does                                                                                          |
+| ---- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 0    | `whole-book.ts`                       | Reads the whole book, notes the people and the main story, and chooses scenes for the length you pick |
+| 1    | `drama.ts`                            | Writes a scene again as a play and checks it. When that works, steps 2 to 6 are skipped               |
+| 2    | `people.ts`, `speakers.ts`            | Finds who is in the story and who says each line                                                      |
+| 3    | `memory.ts`, `story-record.ts`        | Remembers what happened, who knows it and what was heard                                              |
+| 4    | `plan-and-turns.ts`                   | Plans the scene, and lets lines join, split and interrupt                                             |
+| 5    | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book                                               |
+| 6    | `direction.ts`, `narrator.ts`         | Decides how each line sounds and what the narrator reads                                              |
+|      | `prepare.ts`                          | Runs the steps, saves after each one and makes the audio                                              |
 
 ## Privacy
 
@@ -155,6 +157,7 @@ scripts/             Records the voices of the free sample
 ## Good to know
 
 - Every voice is AI, not a real person.
+- All music is by [Kevin MacLeod](https://incompetech.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The player shows his name and the piece. We play shortened parts of his pieces.
 - 105B can still give a line to the wrong character, mostly in long chats without names.
 - Only add books you have the right to use.
 

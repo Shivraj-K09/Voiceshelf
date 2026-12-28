@@ -138,7 +138,9 @@ test("the app writes a play, keeps the acting alone, and falls back when the wri
     const signal = new AbortController().signal;
     const book = make();
     await prepareStep(book, "offline", signal);
-    assert.equal(asked.length, 1);
+    // One request to write the scene. The music planner gets nonsense here, so it asks twice at most, and there is no music.
+    assert.ok(asked.length >= 2 && asked.length <= 3);
+    assert.ok(book.parts.every((p) => !p.music));
     assert.equal(asked[0].model, "deepseekv4.1-flash-1214");
     assert.deepEqual(book.parts.map((p) => p.say ?? p.text).slice(0, 2), [
       "The Boat",
@@ -154,7 +156,7 @@ test("the app writes a play, keeps the acting alone, and falls back when the wri
     answer = "Sorry.";
     asked = [];
     await assert.rejects(prepareStep(make(), "offline", signal));
-    assert.equal(asked.filter((b) => b.model.startsWith("deepseek")).length, 2);
+    assert.equal(asked.filter((b) => b.model.startsWith("deepseek")).length, 2, "no music for a scene that failed");
     assert.ok(asked.some((b) => b.model === "sarvam-105b"));
   } finally {
     globalThis.fetch = old;
@@ -199,4 +201,23 @@ test("two men in one scene never get voices of nearly the same height", () => {
     assignVoice(cast, "en", "Mother", "female", [], { kind: "ordinary", depth: "middle" }),
     "ishita_en_stories",
   );
+});
+
+test("a cruel tiger stays dangerous, also when the writer uses a word we do not know", () => {
+  const tiger = {
+    name: "Tiger",
+    aliases: [],
+    voiceHint: "male",
+    tone: "intense",
+    depth: "very deep",
+    nature: "cruel, arrogant",
+  };
+  const scene = "The Tiger looked at Omar and Omar looked back at him. ".repeat(6);
+  const script = `Tiger | man | adult | furious
+Omar | man | adult | brave
+
+Tiger | Give him to me, and I will let you live. I am hungry, and I have waited all night.
+Omar | You will not have him. Go back to the hills, because this is my house and not yours.`;
+  const { people } = readDrama(script, scene, [...known, tiger], "en");
+  assert.equal(people.find((p) => p.name === "Tiger").kind, "dangerous");
 });

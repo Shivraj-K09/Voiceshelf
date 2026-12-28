@@ -1,0 +1,632 @@
+{
+  "language": "en",
+  "stage": true,
+  "names": ["Narrator", "Father Wolf", "Tabaqui", "Mother Wolf", "Shere Khan"],
+  "registry": [
+    {
+      "name": "Father Wolf",
+      "aliases": [],
+      "age": "adult",
+      "voiceHint": "male",
+      "who": "the head of the wolf pack"
+    },
+    {
+      "name": "Mother Wolf",
+      "aliases": ["Raksha"],
+      "age": "adult",
+      "voiceHint": "female",
+      "who": "the she-wolf and fierce defender"
+    },
+    {
+      "name": "Tabaqui",
+      "aliases": [],
+      "age": "adult",
+      "voiceHint": "male",
+      "who": "a cowardly and mad jackal"
+    },
+    {
+      "name": "Shere Khan",
+      "aliases": ["Lungri"],
+      "age": "adult",
+      "voiceHint": "male",
+      "who": "a lame and vengeful tiger"
+    }
+  ],
+  "assignments": [],
+  "passages": [
+    {
+      "page": 1,
+      "source": "THE JUNGLE BOOK",
+      "dialogue": false,
+      "heading": true,
+      "opens": true,
+      "sourceId": 0
+    },
+    {
+      "page": 1,
+      "source": "Mowgli’s Brothers",
+      "dialogue": false,
+      "heading": true,
+      "opens": true,
+      "sourceId": 2
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 5,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "source": "Mother Wolf realizes Shere Khan is hunting Man, which is forbidden by the Law.",
+      "dialogue": false,
+      "bridge": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 58,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 106,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 106,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 106,
+      "source": "",
+      "dialogue": true
+    },
+    {
+      "page": 1,
+      "sourceId": 106,
+      "source": "",
+      "dialogue": true
+    }
+  ],
+  "parts": [
+    {
+      "speaker": "Narrator",
+      "text": "THE JUNGLE BOOK",
+      "play": true,
+      "genre": "fiction"
+    },
+    {
+      "speaker": "Narrator",
+      "text": "Mowgli’s Brothers",
+      "play": true,
+      "genre": "fiction"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "It is time to hunt again. The evening is warm and the cubs are restless. I will go down the hill now.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "Good luck go with you, Chief of the Wolves. And good luck and strong white teeth go with the noble children, so they never forget the hungry in this world.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "Tabaqui. What are you doing at my door tonight? You come to my cave and you wish me luck. That means you want something.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "Only a little food, Chief, a small piece of meat from your hunt. I am hungry and the village dogs have chased me all day.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "The village dogs chase you because you steal from their masters. You eat rags and old leather from the garbage. Do not come to me for meat.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "You are too hard on me, Father Wolf. I am only a poor jackal. But I have news for you, and news is worth a piece of meat.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "Keep your voice down, Tabaqui. My cubs are sleeping by my side. Say what you came to say and go.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "The tiger has changed his hunting ground, Mother Wolf. He hunts in these hills now, and he is not far from this cave.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male",
+      "music": {
+        "file": "Drums of the Deep.mp3",
+        "title": "Drums of the Deep",
+        "lines": 2
+      }
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "Shere Khan. That lame tiger. He has no right to hunt here. These hills are ours.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "He says the hills are his, and he says he will take what he wants. I only tell you what I heard.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "You tell us what you heard, and you tell him what we said. You run between us like a dog between two houses.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "I am a small creature, Mother Wolf, and I must live. But I am afraid of him, and I am afraid of you. I will go now.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male",
+      "music": {
+        "file": "Ghost Processional.mp3",
+        "title": "Ghost Processional",
+        "lines": 2
+      }
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "Go, then. And stay away from my cubs. If you come near them again, I will not care if you are mad or not.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Narrator",
+      "text": "Mother Wolf realizes Shere Khan is hunting Man, which is forbidden by the Law.",
+      "play": true,
+      "genre": "fiction"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "A tiger howling like a frightened dog. He has missed. Something is coming uphill, and Tabaqui is with him.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male",
+      "music": {
+        "file": "Long Note One.mp3",
+        "title": "Long note One",
+        "lines": 2
+      }
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "Get ready. Whatever comes, we do not run.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "Man! A man's cub. Look at him, holding on by that low branch. He looks up into my face and laughs.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "Is that a man's cub? I have never seen one. Bring it here to me.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "I have him. My teeth closed on his back and not one scratched him. He is among our cubs now.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "How little, how naked, and how bold. He is pushing between them for the warm hide. He is taking his meal with the others.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "I have heard of such a thing, but never in our Pack. He has no hair at all. I could kill him with one touch of my foot, but see, he is not afraid.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Tabaqui",
+      "text": "",
+      "say": "My lord, my lord, it went in here! I saw it go in, I swear it!",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "neutral",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "Shere Khan does us great honor. What does Shere Khan need?",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male",
+      "music": {
+        "file": "Hero Down.mp3",
+        "title": "Hero Down",
+        "lines": 5
+      }
+    },
+    {
+      "speaker": "Shere Khan",
+      "text": "",
+      "say": "My quarry. A man's cub went this way, and its parents have run off. Give it to me.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "The Wolves are a free people. We take orders from the Head of the Pack, not from any striped cattle killer. The man's cub is ours, to kill if we choose.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Shere Khan",
+      "text": "",
+      "say": "You choose and you do not choose! What talk is this of choosing? By the bull that I killed, am I to stand nosing into your dog's den for my fair dues? It is I, Shere Khan, who speak!",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "And it is I, Raksha, who answers. The man's cub is mine, Lungri, mine to me. He shall not be killed. He shall live to run with the Pack and hunt with the Pack.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "And in the end, hunter of little naked cubs, frog eater, fish killer, he shall hunt you. Now get out, or by the deer that I killed, back you go to your mother, burned beast, lamer than ever you came into the world. Go!",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "Shere Khan speaks this much truth. The cub must be shown to the Pack. Will you still keep him, Mother?",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "Keep him! He came naked, by night, alone and very hungry, and he was not afraid. Look, he has pushed one of my babies to one side already.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    },
+    {
+      "speaker": "Father Wolf",
+      "text": "",
+      "say": "That is true. But what will our Pack say?",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "bold",
+      "voiceHint": "male"
+    },
+    {
+      "speaker": "Mother Wolf",
+      "text": "",
+      "say": "That lame butcher would have killed him and run off to the river while the villagers hunted our dens in revenge. Lie still, little frog. Mowgli the Frog I will call you. One day you will hunt Shere Khan as he has hunted you.",
+      "adapted": true,
+      "play": true,
+      "genre": "fiction",
+      "age": "adult",
+      "tone": "intense",
+      "voiceHint": "female"
+    }
+  ],
+  "durations": [
+    1.08, 1.08, 7.824, 9.336, 7.896, 7.488, 10.608, 8.448, 6.864, 7.728, 7.896, 6.216, 7.656, 8.376, 7.176, 4.248,
+    8.448, 4.296, 9.024, 5.256, 7.344, 8.376, 11.496, 5.184, 4.368, 6.936, 12.384, 16.056, 12.216, 15.744, 6.768,
+    10.464, 2.688, 15.744
+  ]
+}

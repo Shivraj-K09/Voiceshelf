@@ -50,6 +50,8 @@ export type Part = Profile & {
   adapted?: boolean;
   /** Written as a play. The voice speaks it at its own speed, and the feeling comes from the words. */
   play?: boolean;
+  /** Music that begins with this line and stays for a number of lines. */
+  music?: { file: string; title: string; lines: number };
   reading?: Reading;
   speaker: string;
   partner?: string;
@@ -531,11 +533,35 @@ async function dramaStep(book: Narration, key: string, signal: AbortSignal) {
   if (text && !drama) return false;
   const told = passages.slice(start, body);
   const rows = drama?.lines ?? [];
+  // A scene without music is still a good scene, so a failure here changes nothing else.
+  const used = parts.flatMap((p) => p.music?.title ?? []).slice(-300);
+  const { cues = [] } =
+    rows.length > 2
+      ? await request({ key, language, music: rows, scene: text.slice(0, 1500), used }, signal)
+          .then(
+            (response) =>
+              response.json() as Promise<{ cues?: { from: number; to: number; file: string; title: string }[] }>,
+          )
+          .catch(() => (signal.throwIfAborted(), {}) as { cues?: [] })
+      : {};
   for (const passage of told) parts.push({ speaker: "Narrator", text: passage.source, play: true, genre: "fiction" });
-  for (const { speaker, say } of rows) {
+  for (const [i, { speaker, say }] of rows.entries()) {
+    const cue = cues.find(({ from }) => from === i);
+    const music = cue && { file: cue.file, title: cue.title, lines: cue.to - cue.from + 1 };
     const person = drama?.people.find((p) => p.name === speaker);
     const { age, tone, voiceHint } = person ?? {};
-    parts.push({ speaker, text: "", say, adapted: true, play: true, genre: "fiction", age, tone, voiceHint });
+    parts.push({
+      speaker,
+      text: "",
+      say,
+      adapted: true,
+      play: true,
+      genre: "fiction",
+      age,
+      tone,
+      voiceHint,
+      ...(music && { music }),
+    });
     if (!names.includes(speaker)) names.push(speaker);
   }
   const { page, sourceId } = passages[Math.min(body, passages.length - 1)];
