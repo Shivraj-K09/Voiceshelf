@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveScene, sceneRequest, vote } from "../lib/play/speakers.ts";
+import { POST } from "../app/api/narrate/route.ts";
 
 function run(sources, speakers, cast = [], memory = []) {
   const passages = sources.map((source) => (typeof source === "string" ? { source } : source));
@@ -238,4 +239,51 @@ test("a voice heard from far away belongs to the person it names", () => {
     people,
   );
   assert.equal(output[1].speaker, "Lila");
+});
+
+test("Prism settles a line only when it is sure and the text does not say, and the show goes on without it", async () => {
+  const lines = ["Omar and Lila waited.", "“Listen.”", "“A boat!”", "said Omar.", "“At last.”"];
+  const dialogue = [1, 2, 4];
+  const known = ["Omar", "Lila"].map((name) => ({ name, aliases: [] }));
+  const old = globalThis.fetch;
+  let asked, down;
+  globalThis.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    if (!String(url).includes("systemone")) {
+      const answer = { genre: "fiction", cast: known, speakers: { 1: "Omar", 2: "Omar", 4: "Omar" } };
+      return Response.json({
+        id: "x",
+        object: "chat.completion",
+        created: 1,
+        model: "x",
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(answer) } }],
+      });
+    }
+    asked = body;
+    if (down) return new Response("{}", { status: 503 });
+    const pick = (p) => ({ type: "choice", choice: "Lila", confidence: p, probabilities: { Lila: p, Omar: 1 - p } });
+    return Response.json({ model: "sarvam-prism", answers: { 1: pick(0.97), 2: pick(0.99), 4: pick(0.7) }, usage: {} });
+  };
+  try {
+    const cast = async () => {
+      const body = { key: "offline", language: "en", lines, dialogue, known, context: [], ahead: [] };
+      const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) }));
+      const request = sceneRequest(
+        lines.map((source) => ({ source })),
+        [],
+        known,
+      );
+      return resolveScene(request, await response.json(), known).output.map((p) => p.speaker);
+    };
+    const speakers = await cast();
+    assert.deepEqual(Object.keys(asked.questions), ["1", "2", "4"]);
+    assert.deepEqual(Object.keys(asked.questions[1].criteria), ["Omar", "Lila", "someone else"]);
+    assert.equal(speakers[1], "Lila", "sure, and nothing in the text says otherwise");
+    assert.equal(speakers[2], "Omar", "the text says so");
+    assert.equal(speakers[4], "Omar", "70% is not sure enough");
+    down = true;
+    assert.deepEqual((await cast())[2], "Omar");
+  } finally {
+    globalThis.fetch = old;
+  }
 });

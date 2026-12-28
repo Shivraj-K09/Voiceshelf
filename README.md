@@ -31,13 +31,15 @@ Sarvam does the main work: it understands the story and speaks it.
 | Product | What it does | Where |
 |---|---|---|
 | **Sarvam 105B** | Reads each scene, finds who says every line and guesses each character's age and tone. It also translates the book when you listen in another language. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
+| **Sarvam Prism** | Checks who says each line. It picks a person and says how sure it is, and the app uses the answer only when it is 90% sure or more. | [`app/api/narrate/route.ts`](app/api/narrate/route.ts) |
 | **Bulbul v3** | Speaks every line of your book, with a different voice for the narrator and each character. The free sample was recorded with Bulbul v4 Flash. | [`lib/voices/sarvam.ts`](lib/voices/sarvam.ts) |
 
 ```mermaid
 flowchart LR
     A[Your book] --> B[Split into scenes]
     B --> C[Sarvam 105B<br/>asked 3 times]
-    C --> D[Majority vote<br/>and story rules]
+    C --> P[Sarvam Prism<br/>who is speaking?]
+    P --> D[Majority vote<br/>and story rules]
     D --> E[Pick a voice<br/>for each character]
     E --> F[Bulbul<br/>speaks each line]
     F --> G[Player and shelf]
@@ -49,7 +51,7 @@ A film does not show every page, and neither does Voiceshelf. Sarvam 105B first 
 
 **What makes it sound like a play**
 
-- **Finding the speaker.** 105B answers in a strict format, three times at once, and the app keeps what most answers agree on. On a 112-line test story, it found the right speaker for about 94 to 96% of the lines.
+- **Finding the speaker.** 105B answers in a strict format, three times at once, and the app keeps what most answers agree on. On a 112-line test story, it found the right speaker for about 94 to 96% of the lines. Then Sarvam Prism checks every line. In our test on *The Jungle Book*, all 85 answers it was at least 90% sure of were right.
 - **A quiet narrator.** The narrator skips "said Mira", because you can already hear Mira.
 - **Pauses that mean something.** People answer in about a fifth of a second, so characters do too. Someone who hides, refuses or is hurt waits longer. Anger answers at once. Two long pauses never follow each other.
 - **Feelings in the voice.** Joy and fear are quicker and higher, sadness is slower, softer and lower, and a whisper stays a whisper. The changes are small, so each character still sounds like the same person.

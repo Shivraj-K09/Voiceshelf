@@ -269,8 +269,8 @@ const find = (scene) =>
 
 test("later scenes remember earlier ones, including a chapter with no dialogue", async () => {
   const { book, seen } = await play(story, ["Omar", "Anya"], find);
-  // Three casting votes, one memory and one script per talking scene. A chapter with no dialogue stays free.
-  assert.equal(seen.sarvam, 10);
+  // Three casting votes, one Prism check, one memory and one script per talking scene. A chapter with no dialogue stays free.
+  assert.equal(seen.sarvam, 12);
   assert.ok(seen.memory[1].scene.some((p) => p.text.includes("harbour was empty")));
   assert.deepEqual(
     book.memory.notes.map((n) => n.kind),

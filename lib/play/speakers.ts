@@ -30,7 +30,8 @@ type Line = Profile & {
   text: string;
   reading?: Reading;
 };
-type Scene = { cast: Person[]; lines: Line[] };
+/** `sure` holds the speakers Sarvam Prism is at least 90% sure of. */
+type Scene = { cast: Person[]; lines: Line[]; sure?: Record<string, string> };
 
 export const chapter = /^(?:chapter\s+\S+|\d+\.\s+\p{Lu}|(?:part|book)\s+[IVX\d]+|[*]{3})/iu;
 
@@ -81,6 +82,11 @@ export function sceneRequest(passages: Passage[], parts: Line[], known: Person[]
     if (end > start + 2 && (passages[end].heading || chapter.test(line))) break;
     size += line.length;
     end++;
+  }
+  // Stop between paragraphs, so one person's words are never cut in two.
+  if (end < passages.length && !passages[end].opens) {
+    const stop = passages.slice(start, end).findLastIndex((p) => p.opens);
+    if (stop > 2) end = start + stop;
   }
   const items = passages.slice(start, end);
   // Which lines open a paragraph. Empty when the file did not show its paragraphs.
@@ -208,10 +214,11 @@ function startTalk(request: ReturnType<typeof sceneRequest>, result: Scene, memo
 
 /** "Stop," said Mira. A name or a pronoun beside the line is the strongest clue. */
 function readTags(talk: Talk) {
-  const { lines, dialogue, ahead, people, speakers, explicit, partners, find, supported } = talk;
+  const { lines, opens, dialogue, ahead, people, speakers, explicit, partners, find, supported } = talk;
   for (const i of dialogue) {
     const tag = lines[i + 1] ?? ahead[0] ?? "";
-    if (dialogue.includes(i + 1)) continue;
+    // A new paragraph after the quote is not about who said it.
+    if (dialogue.includes(i + 1) || opens.includes(i + 1)) continue;
     const together = tag.match(
       new RegExp("^" + verbs + " (.+?) and (.+?) (?:together|in unison|at once|simultaneously)\\b", "i"),
     );
@@ -225,10 +232,12 @@ function readTags(talk: Talk) {
       }
       continue;
     }
-    const before = tag.split(tagEnd)[0];
+    // Only the first sentence can be a tag: "Asha sat down. All she said was:" leads to the next quote.
+    const first = tag.split(/(?<!\b(?:Mr|Mrs|Ms|Dr|St|Prof|Capt))[.!?]\s/)[0];
+    const before = first.split(tagEnd)[0];
     const raw = tagStart.test(tag)
       ? tag.replace(tagStart, "").split(/[,:;!?]|(?<!\b(?:Mr|Mrs|Ms|Dr|St|Prof|Capt))\./)[0]
-      : before !== tag
+      : before !== first
         ? before
         : "";
     if (!raw) continue;
@@ -348,6 +357,16 @@ function keepParagraphs(talk: Talk) {
     if (!speakers[from]) continue;
     speakers[to] = speakers[from];
     if (explicit.has(from)) explicit.add(to);
+  }
+}
+
+/** Prism settles a line when the text beside it does not. */
+function trustPrism(talk: Talk, sure: Record<string, string> = {}) {
+  for (const i of talk.dialogue) {
+    const person = sure[i] && !talk.explicit.has(i) ? talk.find(sure[i]) : undefined;
+    if (!person) continue;
+    talk.speakers[i] = person;
+    talk.explicit.add(i);
   }
 }
 
@@ -937,6 +956,7 @@ export function resolveScene(request: ReturnType<typeof sceneRequest>, result: S
   readTags(talk);
   readLeadIns(talk);
   keepParagraphs(talk);
+  trustPrism(talk, result.sure);
   hearFamily(talk);
   followPronouns(talk);
   takeTurns(talk);

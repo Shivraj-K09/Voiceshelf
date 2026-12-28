@@ -324,6 +324,52 @@ scenes: the numbers of the scenes that show it. Take where it starts, every turn
   );
 }
 
+/**
+ * Sarvam Prism picks one person for each quote and says how sure it is. On 129 lines of The Jungle Book every answer at
+ * 90% was right, and at 80% it began to make mistakes. Below that, the text and three answers from 105B decide.
+ */
+const sureEnough = 0.9;
+async function whoSpeaks(
+  client: SarvamAIClient,
+  scene: string,
+  dialogue: number[],
+  people: Map<string, string[]>,
+  signal: AbortSignal,
+) {
+  if (!dialogue.length || people.size < 2) return {};
+  const criteria = {
+    ...Object.fromEntries([...people].map(([name, aliases]) => [name, [name, ...aliases].join(", also called ")])),
+    "someone else": "A person who is not in this list, a crowd, or nobody",
+  };
+  try {
+    const { answers } = await client.decisions.create(
+      {
+        model: "sarvam-prism",
+        state: scene,
+        questions: Object.fromEntries(
+          dialogue.map((i) => [
+            String(i),
+            {
+              type: "choice" as const,
+              instructions: `Who says the quote marked [${i}]? Not who hears it, and not who is only mentioned in it.`,
+              criteria,
+            },
+          ]),
+        ),
+      },
+      { maxRetries: 0, abortSignal: signal, timeoutInSeconds: 10 },
+    );
+    return Object.fromEntries(
+      Object.entries(answers).flatMap(([i, a]) =>
+        a.type === "choice" && people.has(a.choice) && a.probabilities[a.choice] >= sureEnough ? [[i, a.choice]] : [],
+      ),
+    );
+  } catch {
+    signal.throwIfAborted();
+    return {};
+  }
+}
+
 // Every note is checked against the book in lib/play/memory.ts, so this only has to find what matters.
 async function notice(data: z.infer<typeof memoryInput>, signal: AbortSignal) {
   const record = (properties: object) => ({
@@ -588,6 +634,27 @@ ${JSON.stringify({ story: data.story, known: data.known, previous: data.context,
     if (translate.some((i) => !translations?.[i]?.trim())) translations = (await ask(true)).translations;
     if (translate.some((i) => !translations?.[i]?.trim())) return fail(502);
     const output = { ...vote(answers, data.dialogue), translations };
+    // Everyone 105B found, and everyone we know who is named near this scene.
+    const near = [...data.context, ...data.lines, ...data.ahead].join(" ").toLowerCase();
+    const people = new Map<string, string[]>();
+    // Prism refuses a list with the same name twice, even with other capitals.
+    const listed = new Set(["narrator"]);
+    for (const { name, aliases } of [...data.known, ...output.cast]) {
+      const found =
+        output.cast.some((p) => p.name === name) || [name, ...aliases].some((n) => near.includes(n.toLowerCase()));
+      if (found && name.trim() && !listed.has(name.trim().toLowerCase()) && people.size < 40) {
+        people.set(name, aliases.filter((alias) => alias.trim()).slice(0, 4));
+        listed.add(name.trim().toLowerCase());
+      }
+    }
+    const before = data.context.length ? "Earlier:\n" + data.context.join("\n") + "\n\nNow:\n" : "";
+    const sure = await whoSpeaks(
+      client,
+      `${before}${scene}\n\nNext: ${data.ahead.slice(0, 3).join(" ")}`,
+      data.dialogue,
+      people,
+      request.signal,
+    );
     const recent = new Map<string, number>();
     const moods: ReturnType<typeof sceneReading>[] = [];
     const lines = data.lines.map((source, i) => {
@@ -606,6 +673,7 @@ ${JSON.stringify({ story: data.story, known: data.known, previous: data.context,
       {
         cast: output.cast,
         lines,
+        sure,
         genres: answers.map((a) => a.genre),
       },
       { headers },
