@@ -22,7 +22,7 @@ import {
 import { namedIn, type Person } from "./people";
 import { dramaScene, readDrama, type Drama } from "./drama";
 import { sceneRequest, resolveScene, type Reading } from "./speakers";
-import { delivery, direct } from "./narrator";
+import { delivery, direct, romanAloud } from "./narrator";
 import { assignVoice, type Assignment, type Profile } from "@/lib/voices/casting";
 import { leaks, quoted, remember, unread, type Memory, type Proposal } from "./memory";
 import { arrange, goodEchoes, moveNotes, pieces, planScene, stageRows, type Beat, type Unit } from "./plan-and-turns";
@@ -822,7 +822,7 @@ export async function renderVoice(
   steady = { pitch: 0, tempo: 1 },
 ) {
   // A comma before the closing quote belongs to the tag. Left in, the voice sounds as if it was cut off.
-  const words = text
+  const words = romanAloud(text)
     // "The Gidur-log [the jackal people]" is a note for the eye. The ear needs a pause.
     .replace(/\s*\[([^\]]+)\]([,.!?;:]?)/g, (_, note, end) => ", " + note + (end || ","))
     .replace(/^["'\u201c\u2018]/, "")

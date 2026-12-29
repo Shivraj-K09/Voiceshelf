@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dramaScene, readDrama } from "../lib/play/drama.ts";
+import { romanAloud } from "../lib/play/narrator.ts";
 import { prepareStep, renderVoice } from "../lib/play/prepare.ts";
 import { beat } from "../lib/play/narrator.ts";
 import { rhythm } from "../lib/voices/playback.ts";
@@ -254,4 +255,35 @@ Tiger | Give him to me, and I will let you live. I am hungry, and I have waited 
 Omar | You will not have him. Go back to the hills, because this is my house and not yours.`;
   const { people } = readDrama(script, scene, [...known, tiger], "en");
   assert.equal(people.find((p) => p.name === "Tiger").kind, "dangerous");
+});
+
+test("Roman numbers are read as numbers, and the word I stays a word", () => {
+  for (const [page, voice] of [
+    ["CHAPTER I. Down the Rabbit-Hole", "CHAPTER 1. Down the Rabbit-Hole"],
+    ["Chapter XIV", "Chapter 14"],
+    ["CHAPTER IX.The Mock Turtle's Story", "CHAPTER 9.The Mock Turtle's Story"],
+    ["Act II, Scene V", "Act 2, Scene 5"],
+    ["IV. The Rabbit Sends in a Little Bill", "4. The Rabbit Sends in a Little Bill"],
+    ["I. A Scandal in Bohemia", "1. A Scandal in Bohemia"],
+    ["XII", "12"],
+    ["He came home after World War II.", "He came home after World War 2."],
+    ["King Henry VIII laughed.", "King Henry the Eighth laughed."],
+  ])
+    assert.equal(romanAloud(page), voice);
+  for (const same of [
+    "I am late.",
+    "I",
+    "So do I.",
+    "I. I do not know what to say.",
+    "That is the part I like.",
+    "In this chapter I will tell you a secret.",
+    "The book I'd read was gone.",
+    "The letter I wrote was long.",
+    "Alice and I ran home.",
+    "Chapter One",
+    "Part of the MIX",
+    "It was a mild and civil war.",
+    "Malcolm X spoke.",
+  ])
+    assert.equal(romanAloud(same), same);
 });

@@ -271,3 +271,44 @@ export function beat(
   if (reply === "uncertain") return 420;
   return a === "Narrator" || b === "Narrator" ? 450 : 210;
 }
+
+const digits: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+const proper = /^(?=[IVXLC])C{0,3}(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
+/** 14 for "XIV", and nothing for "MILD" or "IIX". */
+function roman(letters: string) {
+  if (!proper.test(letters)) return;
+  return [...letters].reduce((sum, c, i) => sum + (digits[c] < (digits[letters[i + 1]] ?? 0) ? -1 : 1) * digits[c], 0);
+}
+const small =
+  "First Second Third Fourth Fifth Sixth Seventh Eighth Ninth Tenth Eleventh Twelfth Thirteenth Fourteenth Fifteenth Sixteenth Seventeenth Eighteenth Nineteenth Twentieth".split(
+    " ",
+  );
+
+/**
+ * A voice says "Chapter I" like the word "I". Only the place of the letters tells a number from a word: after "Chapter",
+ * alone in front of a title, or after a king's name. Everywhere else they stay as they are. The page keeps its own look.
+ */
+export function romanAloud(text: string) {
+  const title = text.length <= 90 && !/[.!?]["'\u201d\u2019]?$/u.test(text);
+  return (
+    text
+      // "CHAPTER IV", "Part II", "World War II". "Part I liked best" is a word, because the sentence goes on in small letters.
+      .replace(
+        /\b(chapter|part|book|volume|vol\.|act|scene|section|canto|stave|letter|episode|war)(\s+)([IVXLC]+)\b(?!['\u2019])(?!\s+\p{Ll})/giu,
+        (all, word, gap, letters) => {
+          const number = letters === letters.toUpperCase() ? roman(letters) : undefined;
+          return number ? word + gap + number : all;
+        },
+      )
+      // "IV. The Rabbit Sends in a Little Bill", or a title that is only "IV".
+      .replace(/^([IVXLC]+)(?=[.:]\s+\p{Lu}|\.?$)/u, (all, letters) => {
+        const number = title || /^[IVXLC]+\.?$/.test(text) ? roman(letters) : undefined;
+        return number && (letters !== "I" || text !== "I") ? String(number) : all;
+      })
+      // "Henry VIII" is a person. One letter alone could be a word or an initial, so it needs at least two.
+      .replace(/(\p{Lu}\p{Ll}+) ([IVX]{2,5})\b(?!['\u2019])/gu, (all, name, letters) => {
+        const number = roman(letters);
+        return number && number <= small.length ? `${name} the ${small[number - 1]}` : all;
+      })
+  );
+}
