@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import {
   Hind,
   Hind_Guntur,
@@ -84,7 +85,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${fonts.map((font) => font.variable).join(" ")} antialiased`}
     >
       {/* Browser extensions add classes to body before React loads. */}
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

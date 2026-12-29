@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,10 +20,13 @@ import {
   MenuTrigger,
 } from "@ui-sdk/react/menu";
 import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
   BookOpenIcon,
   EllipsisVerticalIcon,
   GaugeIcon,
   GlobeIcon,
+  KeyboardIcon,
   LibraryIcon,
   Maximize2Icon,
   MessageCircleIcon,
@@ -89,12 +99,97 @@ type PlayerFrameProps = {
   children?: ReactNode;
 };
 
+/** What the keys do. The menu shows this list on a computer. */
+const shortcuts: [keys: ReactNode[], does: string][] = [
+  [["Space"], "Play or pause"],
+  [
+    [<ArrowLeftIcon key="left" aria-label="Left arrow" />, <ArrowRightIcon key="right" aria-label="Right arrow" />],
+    "Previous or next line",
+  ],
+  [["R"], "Replay this line"],
+  [["B"], "Read along"],
+  [["A"], "Ask a question"],
+  [["M"], "Music"],
+  [["S"], "Speed"],
+];
+
+/**
+ * Listens for the keys above, and for the buttons on a keyboard or headphones. It never takes a key from somebody who
+ * is typing or using a menu. On the home page it waits until people have used the player, so Space still scrolls.
+ */
+function useShortcuts(props: PlayerFrameProps, onRead: () => void) {
+  const frame = useRef<HTMLDivElement>(null);
+  const clicked = useRef(false);
+  const used = useRef(false);
+  const press = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target instanceof HTMLElement ? event.target : document.body;
+    const slider = target.matches("input[type=range]");
+    if (target.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=listbox]") && !slider)
+      return;
+    // A question may be open beside the story, but a window on top of it has its own keys.
+    if (document.querySelector("dialog:modal, [aria-modal=true]")) return;
+    if (props.embedded && !used.current && !frame.current?.contains(target)) return;
+    const over = !!props.ending;
+    const actions: Record<string, (() => void) | undefined | false> = {
+      " ": props.onPlay,
+      k: props.onPlay,
+      ArrowLeft: !over && !slider && props.now > 0 && (() => props.onStep(-1)),
+      ArrowRight: !over && !slider && (() => props.onStep(1)),
+      r: !over && props.onReplay,
+      b: !over && onRead,
+      a: !over && props.onAsk,
+      m: !over && props.music?.onToggle,
+      s: !over && (() => props.onSpeed(nextSpeed(props.speed))),
+    };
+    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (!action) return;
+    // Space presses the button somebody reached with Tab. After a click it plays or pauses, as people expect.
+    const button = event.key === " " && target.closest<HTMLElement>("button, a");
+    if (button && !clicked.current) return;
+    if (button) button.blur();
+    event.preventDefault();
+    if (!event.repeat || event.key.startsWith("Arrow")) action();
+  });
+  const media = useEffectEvent((action: MediaSessionAction) => {
+    if (action === "nexttrack") return !props.ending && props.onStep(1);
+    if (action === "previoustrack") return !props.ending && props.now > 0 && props.onStep(-1);
+    if (props.playing === (action === "pause")) props.onPlay();
+  });
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => {
+      if (event.key === "Tab") clicked.current = false;
+      press(event);
+    };
+    const point = (event: PointerEvent) => {
+      clicked.current = true;
+      used.current = !!frame.current?.contains(event.target as Node);
+    };
+    window.addEventListener("keydown", listen);
+    window.addEventListener("pointerdown", point);
+    return () => {
+      window.removeEventListener("keydown", listen);
+      window.removeEventListener("pointerdown", point);
+    };
+  }, []);
+  const { title } = props.book;
+  const { playing } = props;
+  useEffect(() => {
+    if (!playing || !("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Voiceshelf" });
+    for (const action of ["play", "pause", "nexttrack", "previoustrack"] as const)
+      navigator.mediaSession.setActionHandler(action, () => media(action));
+  }, [playing, title]);
+  return frame;
+}
+
 /** The one player for every book: free stories and people's own. */
 export function PlayerFrame(props: PlayerFrameProps) {
   const { book, kind, back, embedded, lines, now, said, playing, status, asking, instead, under, notice, ending } =
     props;
   const colour = useCoverColour(book);
   const [reading, setReading] = useState(false);
+  const frame = useShortcuts(props, () => setReading(!reading));
   const line = lines[now];
   const who = status ?? (playing && line ? `${line.name} is speaking` : asking ? "Paused to ask" : "Paused");
 
@@ -106,7 +201,7 @@ export function PlayerFrame(props: PlayerFrameProps) {
       embedded={!!embedded}
       className={cn("max-lg:[--ground:13.125rem]", !embedded && "h-dvh lg:min-h-150")}
     >
-      <div className="flex h-full flex-col">
+      <div ref={frame} className="flex h-full flex-col">
         <TopBar
           back={back}
           start={
@@ -286,7 +381,7 @@ function MoreMenu({ speed, onSpeed, onCast, language, music }: PlayerFrameProps)
         align="end"
         sideOffset={8}
         style={night}
-        className="night z-50 w-84 max-w-[calc(100vw-1.5rem)] origin-(--transform-origin) rounded-2xl border border-glow/25 bg-[color-mix(in_srgb,var(--tint)_68%,black)] p-2 shadow-[0_1.25rem_3rem_#00000066] transition-[opacity,scale] duration-150 ease-glide outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+        className="night z-50 max-h-(--available-height) w-84 max-w-[calc(100vw-1.5rem)] overflow-y-auto [scrollbar-width:none] origin-(--transform-origin) rounded-2xl border border-glow/25 bg-[color-mix(in_srgb,var(--tint)_68%,black)] p-2 shadow-[0_1.25rem_3rem_#00000066] transition-[opacity,scale] duration-150 ease-glide outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
       >
         <MenuItem value="cast" className={item} onSelect={onCast}>
           <UsersIcon /> Cast and voices
@@ -342,6 +437,32 @@ function MoreMenu({ speed, onSpeed, onCast, language, music }: PlayerFrameProps)
         <MenuItem value="add" className={item} onSelect={() => router.push("/add")}>
           <PlusIcon /> Add a book
         </MenuItem>
+        <div className="max-lg:hidden">
+          {line}
+          <p className="flex items-center gap-3 px-3 pt-1.5 text-[0.9375rem] font-medium">
+            <KeyboardIcon className="size-4.5 text-white/65" /> Shortcuts
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3.5 gap-y-2 px-3 pt-3 pb-2.5 text-[0.875rem]">
+            {shortcuts.map(
+              ([keys, does]) =>
+                (does !== "Music" || music) && (
+                  <div key={does} className="contents">
+                    <dt className="flex gap-1">
+                      {keys.map((name, i) => (
+                        <kbd
+                          key={i}
+                          className="grid h-6.5 min-w-6.5 place-items-center rounded-md bg-white/10 px-1.5 font-sans font-medium [&>svg]:size-3.75"
+                        >
+                          {name}
+                        </kbd>
+                      ))}
+                    </dt>
+                    <dd className="text-muted-foreground">{does}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        </div>
         {music && <div className="px-3 pt-2 pb-1.5 [&_p]:text-[0.75rem]">{music.credit}</div>}
       </MenuContent>
     </Menu>
@@ -484,7 +605,7 @@ function StoryBar({
   const start = (i: number) => lines.slice(0, i).reduce((sum, { length }) => sum + length, 0) / total;
   const mark = ending ? "100%" : place(start(now) + ((lines[now]?.length ?? 0) / total) * said, now);
 
-  function lineAt({ clientX }: PointerEvent) {
+  function lineAt({ clientX }: ReactPointerEvent<HTMLDivElement>) {
     const pieces = Array.from(track.current!.children) as HTMLElement[];
     const found = pieces.findIndex((piece) => clientX <= piece.getBoundingClientRect().right + 2);
     return found < 0 ? lines.length - 1 : found;
