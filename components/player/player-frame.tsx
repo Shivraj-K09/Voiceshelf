@@ -212,7 +212,7 @@ export function PlayerFrame(props: PlayerFrameProps) {
             </div>
             {!ending && (
               <>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5 min-[24rem]:gap-2">
                   <Button variant="dark" size="square" aria-label="Replay this line" onClick={props.onReplay}>
                     <RotateCcwIcon />
                   </Button>

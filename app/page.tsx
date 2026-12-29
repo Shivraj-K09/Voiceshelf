@@ -10,9 +10,8 @@ import {
   ShieldCheckIcon,
 } from "lucide-react";
 import { EmptyBook } from "@/components/books/book-cover";
-import { Features, LivePlayer } from "@/components/home/features";
+import { Closing, Features, LivePlayer } from "@/components/home/features";
 import { SiteHeader } from "@/components/home/site-header";
-import { Logo } from "@/components/shared/logo";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -67,9 +66,10 @@ const questions = [
   },
 ];
 
+/** The whole town is as tall as the screen. It has houses to spare on both sides, for wide screens. */
 function Hero() {
   return (
-    <section className="relative overflow-hidden bg-[linear-gradient(#8fa6ee,#bdbdf2_38%,#e4c5e2_60%)] text-center lg:aspect-[1440/940] lg:bg-[url(/art/town.svg)] lg:bg-cover">
+    <section className="relative flex min-h-svh flex-col overflow-hidden bg-[linear-gradient(#8fa6ee,#bdbdf2_38%,#e4c5e2_60%,#e4c5e2_78%,#303a74_96%)] text-center lg:h-svh lg:min-h-130 lg:bg-[url(/art/town.svg)] lg:bg-size-[auto_100%] lg:bg-bottom">
       <div className="relative z-1 flex flex-col items-center px-5 pt-22.5 text-[#1b2244] lg:pt-39">
         <h1 className={cn("text-[2.375rem] lg:text-[4rem]", heading)}>
           Every book has a cast.
@@ -89,7 +89,7 @@ function Hero() {
         </div>
       </div>
       <div
-        className="-mt-2 aspect-[390/340] bg-[url(/art/town.svg)] bg-size-[232%] bg-position-[44%_100%] [mask-image:linear-gradient(transparent,black_24%)] lg:hidden"
+        className="-mt-2 min-h-[66vw] grow bg-[url(/art/town.svg)] bg-size-[464%] bg-position-[47.9%_100%] bg-no-repeat [mask-image:linear-gradient(transparent,black_24%)] lg:hidden"
         aria-hidden
       />
     </section>
@@ -100,7 +100,7 @@ function Listen() {
   return (
     <section
       id="listen"
-      className="overflow-hidden bg-[url(/art/stars.svg),linear-gradient(#303a74,#232b5c_45%,#141937)] bg-cover px-4 pt-12 pb-16 text-center text-white lg:px-15 lg:pt-16 lg:pb-26"
+      className="relative -mt-0.5 overflow-hidden bg-[url(/art/stars.svg),linear-gradient(#303a74,#232b5c_45%,#141937)] bg-cover px-4 pt-12 pb-16 text-center text-white lg:px-15 lg:pt-16 lg:pb-26"
     >
       <h2 className={sectionTitle}>Press play and follow along</h2>
       <p className="mx-auto mt-2.5 mb-7 max-w-80 text-[1.0313rem] leading-normal text-white/80 lg:mb-11 lg:max-w-none lg:text-[1.0625rem]">
@@ -251,53 +251,16 @@ export default function HomePage() {
     <div className="overflow-x-clip [--logo-a:#4457b8] [--logo-b:#e0452b] [--logo-c:#e2a21c]">
       <SiteHeader />
       <main>
-        <Hero />
-        <Listen />
+        {/* Night behind both, and a small overlap. Between two pixels the white page would show as a line. */}
+        <div className="bg-[#303a74]">
+          <Hero />
+          <Listen />
+        </div>
         <HowItWorks />
         <Stories />
         <Questions />
-        <section className="border-t bg-secondary">
-          <div className="mx-auto flex max-w-360 items-center justify-between px-5 lg:px-30">
-            <div className="py-11 max-lg:w-full lg:py-29">
-              <h2 className={sectionTitle}>
-                Which book is waiting
-                <br />
-                on your shelf?
-              </h2>
-              <p className="mt-4 text-[1.0625rem] text-muted-foreground max-lg:hidden">
-                Add it now and hear the first scene.
-              </p>
-              <Link
-                href="/add"
-                className={buttonVariants({ variant: "dark", size: "bar", className: "mt-5 max-lg:w-full lg:mt-6" })}
-              >
-                <PlusIcon /> Add your book
-              </Link>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/art/spot-shelf.svg" alt="" loading="lazy" className="-my-6 h-115 w-auto max-lg:hidden" />
-          </div>
-        </section>
+        <Closing />
       </main>
-      <footer className="border-t text-[0.875rem] text-muted-foreground">
-        <div className="mx-auto flex h-21 max-w-360 items-center justify-between px-5 lg:px-30">
-          <Logo className="text-foreground" />
-          <div className="flex gap-6.5">
-            <span>AI voices by Sarvam</span>
-            <a
-              href="https://github.com/Shivraj-K09/Voiceshelf"
-              target="_blank"
-              rel="noreferrer"
-              className="underline-offset-4 hover:underline max-sm:hidden"
-            >
-              GitHub
-            </a>
-            <a href="#top" className="underline-offset-4 hover:underline max-sm:hidden">
-              Back to top
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckIcon, LoaderCircleIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { cn } from "cn";
@@ -32,12 +32,6 @@ const freeShelf: ShelfBook[] = Object.entries(freeBooks).map(([slug, look]) => (
   free: true,
 }));
 
-// To look at a full shelf while designing. These books have no recordings.
-const manyBooks: ShelfBook[] =
-  "Sherlock Holmes,The Secret Garden,Dracula,Emma,Kim,Treasure Island,Little Women,Oliver Twist,Peter Pan,Gitanjali,Black Beauty,Heidi,Walden,Faust,Hamlet,Ulysses,Candide,Jane Eyre"
-    .split(",")
-    .map((title, i) => ({ id: "many-" + i, title, progress: [62, 100, 0, 23, 41][i % 5], page: i * 7 + 3 }));
-
 const filters = [
   { name: "All", fits: () => true },
   { name: "In progress", fits: ({ progress }: ShelfBook) => progress > 0 && progress < 100 },
@@ -51,8 +45,7 @@ export function Library() {
 
 function Shelf() {
   const router = useRouter();
-  const many = useSearchParams().get("preview") === "20";
-  const [own, setOwn] = useState<ShelfBook[]>(many ? manyBooks : []);
+  const [own, setOwn] = useState<ShelfBook[]>([]);
   const [problem, setProblem] = useState("");
   const [filter, setFilter] = useState("All");
   const [picked, setPicked] = useState("");
@@ -61,7 +54,6 @@ function Shelf() {
   const [opening, startOpening] = useTransition();
 
   useEffect(() => {
-    if (many) return;
     let current = true;
     readCovers()
       .then((covers) => {
@@ -83,7 +75,7 @@ function Shelf() {
     return () => {
       current = false;
     };
-  }, [many]);
+  }, []);
 
   const books = [...own, ...freeShelf];
   const matching = books.filter(filters.find(({ name }) => name === filter)!.fits);
@@ -216,7 +208,7 @@ function Shelf() {
             ))}
           </ul>
         </main>
-        <footer className="sticky bottom-0 z-10 bg-(--deep) px-5.5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-0.5rem_1.25rem_var(--deep)] transition-colors duration-700 lg:px-12 lg:pt-3 lg:pb-9">
+        <footer className="sticky bottom-0 z-10 overflow-x-clip bg-(--deep) px-5.5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-0.5rem_1.25rem_var(--deep)] transition-colors duration-700 lg:px-12 lg:pt-3 lg:pb-9">
           <div className="flex items-center gap-4.5 text-[0.9063rem]">
             <span className="shrink-0 font-semibold max-lg:hidden">{book.page ? `Page ${book.page}` : "Start"}</span>
             <div
@@ -298,7 +290,7 @@ function Shelf() {
               size="bar"
               onClick={async () => {
                 try {
-                  if (!many) await removeBook(book.id);
+                  await removeBook(book.id);
                 } catch (error) {
                   setRemoveError(storageMessage(error, "remove this book"));
                   return;

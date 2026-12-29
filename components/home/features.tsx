@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { CheckIcon, LanguagesIcon, PlayIcon } from "lucide-react";
+import { CheckIcon, LanguagesIcon, PlayIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
+import { EmptyBook, RealBook } from "@/components/books/book-cover";
 import { SamplePlayer } from "@/components/player/book-player";
-import { LogoMark } from "@/components/shared/logo";
+import { Logo, LogoMark } from "@/components/shared/logo";
 import { Levels, Night } from "@/components/shared/scene";
+import { buttonVariants } from "@/components/ui/button";
 import { englishName, heardAtHome, languages, untold, type Language } from "@/lib/languages";
 
 /** True once the element has come close to the screen. */
@@ -416,5 +419,106 @@ function ScanDemo({ near }: { near: boolean }) {
         />
       </div>
     </div>
+  );
+}
+
+/* From the middle outwards. The last ones only show on wide screens. */
+const left = [
+  { title: "Emma", colour: "#8e3b46", width: 9.5 },
+  { title: "Treasure Island", colour: "#b07a26", width: 10.5 },
+  { title: "Kim", colour: "#2f6f8f", width: 8.75 },
+  { title: "Little Women", colour: "#7a4b8c", width: 10 },
+  { title: "Dracula", colour: "#33406f", width: 9.25 },
+];
+const right = [
+  { title: "The Secret Garden", colour: "#2c7a69", width: 10.25 },
+  { title: "Gitanjali", colour: "#c26a2e", width: 9 },
+  { title: "Peter Pan", colour: "#3f8a8f", width: 9.75 },
+  { title: "Heidi", colour: "#a5484f", width: 8.75 },
+  { title: "Oliver Twist", colour: "#5c6b3a", width: 10.25 },
+];
+
+/** The end of the page: a full shelf with one place left, for the book of the visitor. */
+export function Closing() {
+  const [box, near] = useNear<HTMLDivElement>("0px 0px -20% 0px");
+  const side = (books: typeof left, by: -1 | 1) => (
+    <span
+      className={cn(
+        "flex w-0 items-end gap-2.5 transition-transform duration-500 ease-glide lg:gap-4.5",
+        by < 0
+          ? "flex-row-reverse group-hover/shelf:-translate-x-2.5 lg:group-hover/shelf:-translate-x-4"
+          : "group-hover/shelf:translate-x-2.5 lg:group-hover/shelf:translate-x-4",
+      )}
+    >
+      {books.map(({ title, colour, width }, i) => (
+        <span
+          key={title}
+          className="shrink-0 in-data-[near=false]:opacity-0 in-data-[near=true]:animate-shelve"
+          style={{ width: `calc(${width} * var(--book))`, animationDelay: `${150 + i * 90}ms` }}
+        >
+          <RealBook title={title} colour={colour} className="w-full" />
+        </span>
+      ))}
+    </span>
+  );
+  return (
+    <section ref={box} data-near={near} className="text-white">
+      <Night embedded quiet cover="#36457f" className="[--ground:15rem] lg:[--ground:13rem]">
+        <div className="px-5 pt-18 text-center lg:pt-28">
+          <h2 className="font-heading text-[2.125rem] leading-[1.08] font-semibold tracking-[-0.028em] text-balance lg:text-[3.5rem]">
+            Which book is waiting
+            <br />
+            on your shelf?
+          </h2>
+          <p className="mx-auto mt-3.5 max-w-76 text-[1.0313rem] leading-normal text-white/80 lg:mt-5 lg:max-w-none lg:text-[1.1875rem]">
+            Give it a cast, and hear the first scene come alive.
+          </p>
+        </div>
+
+        <Link
+          href="/add"
+          aria-label="Add your book"
+          className="group/shelf relative mt-12 block [--book:0.72rem] outline-none lg:mt-16 lg:[--book:1rem]"
+        >
+          <span className="absolute bottom-0 left-1/2 h-[150%] w-[min(46rem,120%)] -translate-x-1/2 bg-[radial-gradient(closest-side,#aebcff52,transparent)] transition-opacity duration-500 group-hover/shelf:opacity-60" />
+          <span className="relative flex items-end justify-center gap-4.5 lg:gap-8">
+            {side(left, -1)}
+            <span className="block shrink-0 transition-transform duration-500 ease-glide group-hover/shelf:-translate-y-4 group-focus-visible/shelf:-translate-y-4">
+              <span className="block animate-[float_3.2s_ease-in-out_infinite_alternate]">
+                <EmptyBook title="Your book here" className="w-[calc(11.5*var(--book))]" />
+              </span>
+            </span>
+            {side(right, 1)}
+          </span>
+          <span className="relative mt-0.5 block h-2.5 bg-linear-to-b from-glow to-[color-mix(in_srgb,var(--glow)_60%,black)] shadow-[0_1rem_2rem_#00000080] lg:h-3.5" />
+        </Link>
+
+        <div className="mt-11 flex justify-center gap-2.5 px-5 max-sm:flex-col lg:mt-14">
+          <Link href="/add" className={buttonVariants({ variant: "light", size: "bar" })}>
+            <PlusIcon /> Add your book
+          </Link>
+          <a href="#listen" className={buttonVariants({ variant: "dark", size: "bar" })}>
+            <PlayIcon /> Hear a story
+          </a>
+        </div>
+        <footer className="mx-auto mt-14 flex h-20 max-w-360 items-center justify-between px-5 text-[0.875rem] text-white/75 lg:mt-20 lg:px-30">
+          <Logo className="text-white" />
+          <div className="flex gap-6.5">
+            <span>AI voices by Sarvam</span>
+            <a
+              href="https://github.com/Shivraj-K09/Voiceshelf"
+              target="_blank"
+              rel="noreferrer"
+              className="underline-offset-4 hover:underline max-sm:hidden"
+            >
+              GitHub
+            </a>
+            <a href="#top" className="underline-offset-4 hover:underline max-sm:hidden">
+              Back to top
+            </a>
+          </div>
+        </footer>
+      </Night>
+    </section>
   );
 }
