@@ -2,29 +2,27 @@
 
 import { storageMessage, saveProgress } from "@/lib/books/storage";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { MessageCircleIcon, Music2Icon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from "lucide-react";
+import { PlayIcon, XIcon } from "lucide-react";
 import { loadBook, saveBook, type StoredBook } from "@/lib/books/library";
 import { initialCast, restoreCast } from "@/lib/voices/casting";
 import { ClipBuffer, level, remainingBeat, rhythm, type Clip } from "@/lib/voices/playback";
 import { beat, direct } from "@/lib/play/narrator";
-import { shelfAt } from "@/lib/play/speakers";
 import { rupeesLeft, trialSeconds } from "@/lib/play/whole-book";
 import { completed, listenerHistory, type Heard } from "@/lib/play/story-record";
 import { nextStep, sessionKeys, type Narration } from "@/lib/play/prepare";
-import { cast, type CastId, type Scene } from "@/lib/demo/demo-books";
-import type { CharacterKind } from "@/components/shared/character";
-import { AskNarrator, type Prepared } from "./ask-narrator";
-import { PlayerHeader } from "./demo-player";
-import { Stage } from "./stage";
-import { TranslatedLines } from "./translated-lines";
-import { KeyField } from "@/components/shared/screen";
-import { useMusic } from "./use-music";
-import { VoiceLibrary } from "./voice-library";
+import { freeBooks } from "@/components/books/book-cover";
+import { Night } from "@/components/shared/scene";
+import { KeyField, Message, pageTitle } from "@/components/shared/screen";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn, displayHeading } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { AskNarrator, type Prepared } from "./ask-narrator";
+import { PlayerFrame, type StoryLine } from "./player-frame";
+import { TranslatedLines } from "./translated-lines";
+import { useMusic } from "./use-music";
+import { CastPanel, VoiceLibrary } from "./voice-library";
 
 export function UploadedPlayer() {
   const id = useSearchParams().get("id") ?? "";
@@ -50,27 +48,31 @@ function Reader({ id }: { id: string }) {
     };
   }, [id]);
   if (!record?.narration)
-    return (
-      <main className="p-12 text-center">
-        {readError ? (
+    return readError || record !== undefined ? (
+      <Message
+        title={readError ? "This book didn’t open" : "This book isn’t on this device"}
+        actions={
           <>
-            {readError}{" "}
-            <Button variant="link" size="text" onClick={() => location.reload()}>
-              Retry
-            </Button>
+            {readError && (
+              <Button variant="light" size="bar" onClick={() => location.reload()}>
+                Try again
+              </Button>
+            )}
+            <Link href="/books" className={buttonVariants({ variant: readError ? "dark" : "light", size: "bar" })}>
+              My books
+            </Link>
           </>
-        ) : record === undefined ? (
-          "Opening your book…"
-        ) : (
-          "This book isn't saved on this device."
-        )}
-        <Link className="block underline" href="/books">
-          My books
-        </Link>
-      </main>
+        }
+      >
+        {readError || "Books stay on the device where you added them."}
+      </Message>
+    ) : (
+      <Message title="Opening your book…" />
     );
   return <Performance record={record} initial={record.narration} />;
 }
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 const sampleFolder = "/audio/the-jungle-book/";
 const loadLine = (i: number) =>
@@ -87,7 +89,8 @@ type SampleBook = Narration & {
   later?: string[];
 };
 
-export function SamplePlayer() {
+/** `embedded` is for the home page: it waits for a click, and begins with the first conversation. */
+export function SamplePlayer({ embedded }: { embedded?: boolean }) {
   const visit = useRouter().bfcacheId;
   const [narration, setNarration] = useState<SampleBook>();
   const [failed, setFailed] = useState(false);
@@ -95,80 +98,59 @@ export function SamplePlayer() {
     let active = true;
     // The first lines are enough to begin. The others load while the listener hears them.
     Promise.all([fetch(sampleFolder + "book.json").then((response) => response.json()), ...[0, 1, 2].map(loadLine)])
-      .then(([book, ...clips]) => active && setNarration({ ...book, clips, index: 0 }))
+      .then(([book, ...clips]) => active && setNarration({ ...book, clips, index: embedded ? 2 : 0 }))
       .catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
-  }, []);
-  if (!narration)
+  }, [embedded]);
+  if (!narration && embedded)
     return (
-      <main className="p-12 text-center" role="status">
-        {failed ? (
-          <>
-            The book didn&apos;t load.{" "}
-            <Button variant="link" size="text" onClick={() => location.reload()}>
-              Retry
-            </Button>
-          </>
-        ) : (
-          "Opening the book…"
-        )}
-      </main>
+      <Night embedded cover={freeBooks["the-jungle-book"].colour}>
+        <p role="status" className="grid h-full place-items-center text-muted-foreground">
+          {failed ? "The story didn’t load. Refresh the page to try again." : "Opening the book…"}
+        </p>
+      </Night>
+    );
+  if (!narration)
+    return failed ? (
+      <Message
+        title="The book didn’t load"
+        actions={
+          <Button variant="light" size="bar" onClick={() => location.reload()}>
+            Try again
+          </Button>
+        }
+      >
+        Check your connection, then try again.
+      </Message>
+    ) : (
+      <Message title="Opening the book…" />
     );
   const record = { id: "sample", title: "The Jungle Book", added: 0, file: new File([], "") };
-  return <Performance key={visit} record={record} initial={narration} sample={narration} />;
+  return <Performance key={visit} record={record} initial={narration} sample={narration} embedded={embedded} />;
 }
 
-const palette = Object.values(cast).filter((member) => member !== cast.narrator && member !== cast.eli);
-
-/** Looks that suit a person, so nobody has to guess who is old and who is a child. The colour changes with each one. */
-const looks: Record<"female" | "male" | "unknown", Record<"child" | "teen" | "adult" | "older", CharacterKind[]>> = {
-  female: { child: ["girl"], teen: ["ribbon"], adult: ["cap", "ribbon", "hat"], older: ["grandmother"] },
-  male: { child: ["boy"], teen: ["plain", "hat"], adult: ["moustache", "hat", "plain"], older: ["grandfather"] },
-  unknown: { child: ["boy"], teen: ["plain"], adult: ["hat", "plain", "spectacles"], older: ["spectacles"] },
-};
-
-function lookFor(book: Narration, name: string, order: number): CharacterKind {
-  // The saved casting never changes, so nobody changes their look halfway through a book.
-  const person =
-    book.assignments.find((a) => a.speaker === name && (a.age || a.voiceHint)) ??
-    book.registry?.find((p) => p.name === name);
-  const age = person?.age && person.age !== "unknown" ? person.age : "adult";
-  const options = looks[person?.voiceHint ?? "unknown"][age];
-  return options[order % options.length];
-}
-
-function makeStage(book: Narration, index: number) {
-  const members = { ...cast };
-  const ids = book.names.map((name, i) => {
-    if (!i) return "narrator";
-    const id = ("person-" + i) as CastId;
-    members[id] = {
-      ...palette[(i - 1) % palette.length],
-      kind: lookFor(book, name, i - 1),
-      name,
-      role: book.registry?.find((p) => p.name === name)?.who ?? "",
-    };
-    return id;
-  });
-  const part = book.parts[index];
-  const speaker = ids[book.names.indexOf(part?.speaker ?? "Narrator")];
-  const scene: Scene = {
-    onStage: shelfAt(book.names, book.parts, book.passages, index).map((name) => ids[book.names.indexOf(name)]),
-    lines: (part?.partner ? [speaker, ids[book.names.indexOf(part.partner)]] : [speaker]).map((speaker) => ({
-      speaker,
-      text: part?.say || book.passages[index].source,
-      spoken: part && !part.adapted && part.text !== book.passages[index].source ? part.text : undefined,
-    })),
-    place: (part?.adapted ? "Stage adaptation · Page " : "Page ") + book.passages[index].page,
-    heard: Math.floor((100 * book.index) / book.passages.length),
-    at: String(index + 1),
-    from: String(index),
-    progress: String(book.passages.length),
+/** One line of the book, as the listener sees it. */
+function lineOf({ parts, passages, clips, durations, language }: Narration, i: number): StoryLine {
+  const part = parts[i];
+  const { source, heading } = passages[i];
+  // In another language the voice says the translation, and the book's own words go under it.
+  const translated = part && !part.adapted && part.text !== source ? part.text : undefined;
+  const text = translated || part?.say || source;
+  return {
+    name: part?.partner ? `${part.speaker} and ${part.partner}` : (part?.speaker ?? "Narrator"),
+    text,
+    lang: language,
+    original: translated ? source : undefined,
+    heading,
+    length: durations[i] ?? text.length / 15,
+    ready: i < clips.length,
   };
-  return { members, scene };
 }
+
+/** A long book shows this many lines at a time, or its pieces would be too small to see. */
+const chapter = 30;
 
 // A saved position or a newly analysed batch can start on an omitted speech tag.
 function audible(parts: Narration["parts"], position: number, by: 1 | -1 = 1) {
@@ -179,7 +161,9 @@ function audible(parts: Narration["parts"], position: number, by: 1 | -1 = 1) {
 /** The words of a line in a play. Its voice hurries over full stops, so the player needs to know where they are. */
 const performed = (part?: Narration["parts"][number]) => (part?.play ? part.say || part.text : "");
 
-function Performance({ record, initial, sample }: { record: StoredBook; initial: Narration; sample?: SampleBook }) {
+type PerformanceProps = { record: StoredBook; initial: Narration; sample?: SampleBook; embedded?: boolean };
+
+function Performance({ record, initial, sample, embedded }: PerformanceProps) {
   const [book, setBook] = useState(() => {
     const parts = direct(initial.parts, initial.passages, sample ? initial.parts.length : initial.clips.length);
     return {
@@ -192,7 +176,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     };
   });
   const [savedOnly, setSavedOnly] = useState(useSearchParams().has("saved") || !!sample);
-  const [playing, setPlaying] = useState(book.index < book.passages.length);
+  const [playing, setPlaying] = useState(!embedded && book.index < book.passages.length);
   const [key, setKey] = useState(() => sessionKeys.get(record.id) ?? "");
   const [draft, setDraft] = useState("");
   const [visible, setVisible] = useState(false);
@@ -211,7 +195,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     open: false,
     heard: [],
   });
-  const [library, setLibrary] = useState(false);
+  const [casting, setCasting] = useState(false);
   const [speed, setSpeed] = useState(1);
   const audio = useRef<HTMLAudioElement>(null);
   const total = book.passages.length;
@@ -222,8 +206,8 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
   const partnerAudio = useRef<HTMLAudioElement>(null);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(rest.current), []);
-  const { scene, members } = makeStage(book, index);
-  if (sample) scene.place = "Free sample";
+  /** How much of the line has been said, from 0 to 1. */
+  const [voiceAt, setVoiceAt] = useState({ index: -1, share: 0 });
 
   function remember(position: number) {
     if (sample) return;
@@ -495,6 +479,7 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
 
   function go(position: number, by: 1 | -1 = 1) {
     clearTimeout(rest.current);
+    setVoiceAt({ index: -1, share: 0 });
     position = audible(book.parts, position, by);
     if (position === total) setPlaying(false);
     if (position === index && clip) {
@@ -539,272 +524,254 @@ function Performance({ record, initial, sample }: { record: StoredBook; initial:
     ? sample.answers.filter(({ after }) => told.some(({ turn }) => turn === after)).reverse()
     : [...(about ? [{ question: `Who is ${about}?` }] : []), { question: "What has happened so far?" }];
 
-  return (
-    <div className="story-player flex min-h-dvh flex-col" data-asking={asking.open}>
-      <PlayerHeader book={record} scene={scene} closeHref="/books" paused={!playing && !finished && !asking.open}>
-        {sample ? (
-          <Link href="/add" className={cn(buttonVariants({ variant: "soft", size: "pill-sm" }), "px-4")}>
-            Add your book
-          </Link>
-        ) : (
-          <Button
-            variant="soft"
-            size="pill-sm"
-            className="gap-1 px-4"
-            disabled={saving || !!storageError}
-            aria-label="Cast library"
-            onClick={() => {
-              pause();
-              setLibrary(true);
-            }}
-          >
-            Cast<span className="hidden md:inline"> library</span>
-          </Button>
-        )}
-        <Link href="/books" className={cn(buttonVariants({ variant: "soft", size: "pill-sm" }), "px-4 max-md:hidden")}>
-          My books
+  // The lines around this one. Said-tags that are left out have no place in it.
+  const spoken = useMemo(() => passages.map((_, i) => i).filter((i) => parts[i]?.say !== ""), [passages, parts]);
+  const at = Math.max(0, spoken.indexOf(index));
+  const first = spoken.length > chapter * 1.4 ? Math.floor(at / chapter) * chapter : 0;
+  const shown = first || spoken.length > chapter * 1.4 ? spoken.slice(first, first + chapter) : spoken;
+  const lines = shown.map((i) => lineOf(book, i));
+  if (sample) {
+    let seconds = 0;
+    for (const line of lines) {
+      line.at = clock(seconds);
+      seconds += line.length;
+    }
+  }
+  const now = at - first;
+  const said = voiceAt.index === index ? voiceAt.share : 0;
+  const before = lines.slice(0, now).reduce((sum, { length }) => sum + length, 0);
+  const whole = lines.reduce((sum, { length }) => sum + length, 0);
+
+  const closeCast = () => setCasting(false);
+  const people = names.flatMap((name, place) => {
+    const line = parts.findIndex((part, i) => i <= index && part.speaker === name && part.say !== "" && !!clips[i]);
+    const who = registry?.find((person) => person.name === name)?.who;
+    return line < 0 ? [] : [{ name, detail: who ?? (place ? "" : "Tells the story"), place, clip: clips[line] }];
+  });
+
+  const question = waiting && (
+    <section role="status" className="flex animate-arrive flex-col gap-7 max-lg:pt-3">
+      <div>
+        <h2 className={cn("text-[1.875rem] lg:text-[2.625rem]", pageTitle)}>Do you like it so far?</h2>
+        <p className="mt-3.5 text-[1.0313rem] leading-normal text-muted-foreground lg:text-lg">
+          Keep listening for about ₹{length === "exact" ? 3 : 2} a minute from your Sarvam credits. The rest is about ₹
+          {rupeesLeft(passages, clips.length, length)}, and you can stop at any time.
+        </p>
+      </div>
+      <div className="flex gap-2.5 max-lg:flex-col">
+        <Button variant="light" size="bar" onClick={keepListening} disabled={saving}>
+          <PlayIcon /> Keep listening
+        </Button>
+        <Link href="/books" className={buttonVariants({ variant: "dark", size: "bar" })}>
+          <XIcon /> Not now
         </Link>
-      </PlayerHeader>
-      {library && inFlight && <p role="status">Finishing the current request before opening the cast…</p>}
-      {library && !inFlight && !saving && !storageError && (
-        <VoiceLibrary
-          book={book}
-          members={members}
-          apiKey={key}
-          onKey={keepKey}
-          close={() => setLibrary(false)}
-          commit={async (next) => {
-            await saveBook({ ...record, narration: next }, persisted.current);
-            persisted.current = next;
-            setBook(next);
-            setError("");
+      </div>
+    </section>
+  );
+  const needsKey = !!error || (!sample && !clip && !waiting && !key);
+  const status = clip
+    ? undefined
+    : sample
+      ? "Loading the next line…"
+      : waiting
+        ? "You’ve heard the first 3 minutes"
+        : !savedOnly && key && !error
+          ? "Preparing the next voice…"
+          : "Paused";
+  const resting = !clip && !waiting && (
+    <section role="status" className="flex animate-arrive flex-col items-start gap-5 max-lg:pt-3">
+      <h2 className={cn("text-[1.75rem] lg:text-[2.1875rem]", pageTitle)}>
+        {status !== "Paused"
+          ? status
+          : clips.length
+            ? "That’s everything saved so far"
+            : "Your book is ready to be voiced"}
+      </h2>
+      {savedOnly && !sample && key && (
+        <Button
+          variant="light"
+          size="bar"
+          onClick={() => {
+            setSavedOnly(false);
+            setPlaying(true);
           }}
-        />
+        >
+          <PlayIcon /> Prepare more with Sarvam credits
+        </Button>
       )}
-      <main className="isolate mx-auto flex w-full max-w-448 grow flex-col items-center px-3 pb-8 lg:px-8">
-        <audio ref={audio} onEnded={advance} />
-        <audio ref={partnerAudio} onEnded={advance} />
-        <div className="flex w-full justify-center px-3.5 py-8 lg:py-13">
-          {clip && book.passages[index].heading ? (
-            <h2
-              key={index}
-              className={cn(
-                displayHeading,
-                "animate-arrive py-6 text-center text-4xl text-balance lg:py-10 lg:text-[4.25rem]",
-                "leading-[1.1]",
-              )}
-            >
-              {book.passages[index].source}
-            </h2>
-          ) : clip ? (
-            <TranslatedLines
-              lines={scene.lines}
-              language={language}
-              members={members}
-              gender={gender}
-              apiKey={key}
-              onKey={keepKey}
-              onPause={pause}
-            />
-          ) : waiting ? (
-            <section role="status" className="animate-arrive flex max-w-140 flex-col items-center py-6 text-center">
-              <h2 className={cn(displayHeading, "text-4xl lg:text-[3.5rem]", "leading-[1.05]")}>Do you like it?</h2>
-              <p className="mt-5 text-lg text-balance text-muted-foreground lg:text-xl">
-                Keep listening for about ₹{length === "exact" ? 3 : 2} a minute. The rest is about ₹
-                {rupeesLeft(passages, clips.length, length)}, and you can stop at any time.
-              </p>
-              <Button size="pill" className="mt-8" onClick={keepListening} disabled={saving}>
-                Keep listening
-              </Button>
-              <Link href="/books" className={cn(buttonVariants({ variant: "quiet", size: "text" }), "mt-3")}>
-                Not for me
-              </Link>
-            </section>
-          ) : (
-            <p role="status">
-              {sample
-                ? "Loading the next line…"
-                : !savedOnly && key && !error
-                  ? "Preparing the next voice…"
-                  : !clips.length
-                    ? "Preparation saved. Resume to create your first audio."
-                    : "You've reached the end of your saved audio."}
-            </p>
-          )}
-        </div>
-        <div className="mt-auto flex w-full justify-center">
-          <Stage scene={scene} members={members} speaking={!finished && playing && !!clip} />
-        </div>
-        <div className="story-controls mt-8 w-full max-w-310 px-2 text-center">
-          {storageError && (
-            <p role="alert">
-              {storageError}{" "}
-              <Button
-                variant="link"
-                size="text"
-                disabled={saving}
-                onClick={() => pending.current && void persistAudio(pending.current)}
+    </section>
+  );
+  const notice = (storageError || progressError || needsKey) && (
+    <div className="mt-5 shrink-0 space-y-4 text-[1.0313rem]">
+      {storageError && (
+        <p role="alert">
+          {storageError}{" "}
+          <button
+            className="font-semibold underline underline-offset-4"
+            disabled={saving}
+            onClick={() => pending.current && void persistAudio(pending.current)}
+          >
+            Try again
+          </button>
+        </p>
+      )}
+      {progressError && (
+        <p role="alert">
+          {progressError}{" "}
+          <button className="font-semibold underline underline-offset-4" onClick={() => remember(book.index)}>
+            Try again
+          </button>
+        </p>
+      )}
+      {needsKey && (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            keepKey(draft.trim() || key);
+            setSavedOnly(false);
+            setDraft("");
+            setError("");
+            setPlaying(true);
+          }}
+        >
+          <p role="alert">{error || "Add your Sarvam key to hear more."}</p>
+          <KeyField value={draft} onChange={setDraft} visible={visible} onToggle={() => setVisible(!visible)} />
+          <Button type="submit" variant="light" size="bar" disabled={!draft.trim() && !key}>
+            Continue
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+  const credit = hasMusic && (
+    <p className="text-[0.875rem] text-white/75">
+      Music {music && !finished ? `“${music.title}” ` : ""}by{" "}
+      <a className="underline underline-offset-2" href="https://incompetech.com" target="_blank" rel="noreferrer">
+        Kevin MacLeod
+      </a>
+      ,{" "}
+      <a
+        className="underline underline-offset-2"
+        href="https://creativecommons.org/licenses/by/4.0/"
+        target="_blank"
+        rel="noreferrer"
+      >
+        CC BY 4.0
+      </a>
+    </p>
+  );
+
+  return (
+    <PlayerFrame
+      book={sample ? freeBooks["the-jungle-book"] : record}
+      kind={sample ? "Free story" : "Page " + passages[index].page}
+      back={sample ? "/" : "/books"}
+      embedded={embedded ? "/listen/the-jungle-book" : undefined}
+      lines={lines}
+      now={now}
+      said={said}
+      playing={playing && !finished && !!clip}
+      from={sample ? clock(finished ? whole : before + said * lines[now].length) : "Page " + passages[index].page}
+      to={sample ? clock(whole) : Math.floor((100 * book.index) / total) + "%"}
+      status={status}
+      speed={speed}
+      onSpeed={setSpeed}
+      onCast={() => {
+        pause();
+        setCasting(true);
+      }}
+      music={hasMusic ? { on: musicOn, onToggle: () => setMusicOn(!musicOn), credit } : undefined}
+      onPlay={() => {
+        if (playing && !finished) return pause();
+        closeAsk();
+        resume();
+      }}
+      onReplay={() => {
+        closeAsk();
+        go(index);
+        setPlaying(true);
+      }}
+      onStep={(by) => {
+        closeAsk();
+        if (by === 1 && !clip) return;
+        go(index + by, by);
+      }}
+      onSeek={(line) => {
+        closeAsk();
+        go(shown[line]);
+      }}
+      asking={asking.open}
+      onAsk={clip ? () => (asking.open ? closeAsk() : askStory()) : undefined}
+      instead={question || resting || undefined}
+      under={
+        passages[index].heading
+          ? undefined
+          : (words) => (
+              <TranslatedLines
+                text={lines[now].text}
+                language={language}
+                gender={gender}
+                apiKey={key}
+                onKey={keepKey}
+                onPause={pause}
               >
-                Retry save
-              </Button>
-            </p>
-          )}
-          {progressError && (
-            <p role="alert">
-              {progressError}{" "}
-              <Button variant="link" size="text" onClick={() => remember(book.index)}>
-                Retry progress
-              </Button>
-            </p>
-          )}
-          {!clip && !waiting && savedOnly && key && (
-            <Button
-              onClick={() => {
-                setSavedOnly(false);
-                setPlaying(true);
-              }}
-            >
-              Prepare more with Sarvam credits
-            </Button>
-          )}
-          {(error || (!sample && !clip && !waiting && !key)) && (
-            <div className="mx-auto mb-4 max-w-lg space-y-3">
-              <p role="alert">{error || "Enter your Sarvam key to prepare more audio."}</p>
-              <KeyField value={draft} onChange={setDraft} visible={visible} onToggle={() => setVisible(!visible)} />
-              <Button
-                disabled={!draft.trim() && !key}
-                onClick={() => {
-                  const value = draft.trim() || key;
-                  sessionKeys.set(record.id, value);
-                  setSavedOnly(false);
-                  setKey(value);
-                  setDraft("");
-                  setError("");
-                  setPlaying(true);
-                }}
-              >
-                Continue
-              </Button>
-            </div>
-          )}
-          {sample && finished && (
-            <Link href="/add" className={cn(buttonVariants({ size: "pill" }), "mb-6")}>
-              Hear your own book
-            </Link>
-          )}
-          <p className="mb-3 text-muted-foreground">
-            {finished ? "Finished" : "Passage " + (index + 1) + " of " + total} · {scene.heard}%
-          </p>
-          <input
-            aria-label="Jump to saved passage"
-            className="w-full accent-primary"
-            type="range"
-            min={0}
-            max={Math.max(1, total - 1)}
-            disabled={clips.length < 2}
-            value={index}
-            onChange={(e) => go(Math.min(clips.length - 1, Number(e.target.value)))}
-          />
-          <div className="mt-5 flex items-center justify-center gap-5">
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              className="size-12 rounded-full"
-              aria-label="Previous passage"
-              disabled={!index}
-              onClick={() => go(index - 1, -1)}
-            >
-              <SkipBackIcon className="size-6.5" />
-            </Button>
-            <Button
-              className="size-16 rounded-full"
-              aria-label={finished ? "Replay" : playing ? "Pause" : "Play"}
-              onClick={playing && !finished ? pause : resume}
-            >
-              {playing && !finished ? <PauseIcon className="size-6.5" /> : <PlayIcon className="size-6.5" />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              className="size-12 rounded-full"
-              aria-label="Next passage"
-              disabled={finished || !clip || index + 1 === total}
-              onClick={() => go(index + 1)}
-            >
-              <SkipForwardIcon className="size-6.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="text"
-              className="min-w-16"
-              aria-label={`Playback speed: ${speed}×`}
-              onClick={() => setSpeed(speed >= 2 ? 0.75 : speed + 0.25)}
-            >
-              {speed}×
-            </Button>
-          </div>
-          {clip && (
-            <Button
-              variant={asking.open ? "ink" : "sun"}
-              size="pill-sm"
-              className="mt-5 h-13"
-              onClick={() => {
-                if (!asking.open) return askStory();
-                closeAsk();
-                resume();
-              }}
-            >
-              {asking.open ? <PlayIcon /> : <MessageCircleIcon />} {asking.open ? "Back to story" : "Pause and ask"}
-            </Button>
-          )}
-          {hasMusic && (
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <Button
-                variant="ghost"
-                size="text"
-                className="gap-1.5"
-                aria-pressed={musicOn}
-                onClick={() => setMusicOn(!musicOn)}
-              >
-                <Music2Icon className="size-4" />
-                Music {musicOn ? "on" : "off"}
-              </Button>
-              <span>
-                {music ? `“${music.title}”` : "Pieces"} by{" "}
-                <a className="underline" href="https://incompetech.com" target="_blank" rel="noreferrer">
-                  Kevin MacLeod
-                </a>
-                ,{" "}
-                <a
-                  className="underline"
-                  href="https://creativecommons.org/licenses/by/4.0/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  CC BY 4.0
-                </a>
-              </span>
-            </div>
-          )}
-        </div>
-      </main>
+                {words}
+              </TranslatedLines>
+            )
+      }
+      notice={notice}
+      ending={
+        finished
+          ? {
+              names: people.map(({ name }) => name).sort((a, b) => +(a === "Narrator") - +(b === "Narrator")),
+              note: credit,
+            }
+          : undefined
+      }
+    >
+      <audio
+        ref={audio}
+        onEnded={advance}
+        onTimeUpdate={({ currentTarget: { currentTime, duration } }) => {
+          // A voice ends with a little silence, so its last word lights up before the sound is over.
+          if (duration) setVoiceAt({ index, share: Math.min(1, currentTime / Math.max(0.1, duration - 0.3)) });
+        }}
+      />
+      <audio ref={partnerAudio} onEnded={advance} />
       <AskNarrator
         key={asking.session}
         open={asking.open}
         language={language}
-        place={"page " + passages[index].page}
         {...known(told)}
         skipped={missed ? known(passed) : undefined}
         voice={(assignments[0] ?? initialCast(language)[0]).voice}
         prepared={questions}
         apiKey={key}
         onKey={keepKey}
-        onBack={() => {
-          closeAsk();
-          resume();
-        }}
         onClose={closeAsk}
       />
-    </div>
+      {sample ? (
+        <CastPanel open={casting} people={people} onClose={closeCast} />
+      ) : (
+        casting &&
+        !inFlight &&
+        !saving &&
+        !storageError && (
+          <VoiceLibrary
+            book={book}
+            apiKey={key}
+            onKey={keepKey}
+            close={closeCast}
+            commit={async (next) => {
+              await saveBook({ ...record, narration: next }, persisted.current);
+              persisted.current = next;
+              setBook(next);
+              setError("");
+            }}
+          />
+        )
+      )}
+    </PlayerFrame>
   );
 }

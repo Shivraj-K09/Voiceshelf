@@ -1,23 +1,22 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
-import { books } from "../lib/demo/demo-books.ts";
-import { languages, writtenIn } from "../lib/languages.ts";
+import { heardAtHome, languages, writtenIn } from "../lib/languages.ts";
 import { readDrama } from "../lib/play/drama.ts";
 import { assignVoice, identity, initialCast, restoreCast } from "../lib/voices/casting.ts";
 
 const tag = (code) => (code === "od" ? "or" : code);
-const lines = (code) =>
-  books["the-last-train"].scenes.map(({ lines: [line] }) => (code === "en" ? line.text : line.translations[code]));
 
-test("ten Indian languages and English, each with the whole sample in its own script", () => {
+test("ten Indian languages and English, each with its own line and voice on the home page", () => {
   assert.equal(languages.length, 11);
   for (const { code } of languages) {
-    assert.equal(lines(code).length, 9);
-    for (const line of lines(code)) assert.ok(line && writtenIn(code, line), code + ": " + line);
-    if (code !== "en") for (const line of lines(code)) assert.doesNotMatch(line, /[a-z]/i);
+    const line = heardAtHome[code];
+    assert.ok(line && writtenIn(code, line), code + ": " + line);
+    if (code !== "en") assert.doesNotMatch(line, /[a-z]/i);
+    assert.ok(existsSync(new URL(`../public/audio/languages/${code}.mp3`, import.meta.url)), code + " has no voice");
   }
   // Nobody pasted one language into another.
-  assert.equal(new Set(languages.map(({ code }) => lines(code)[0])).size, 11);
+  assert.equal(new Set(Object.values(heardAtHome)).size, 11);
 });
 
 test("six people in a play get six different voices that speak the language", () => {
@@ -57,8 +56,8 @@ test("a play written in any of the languages is understood", () => {
   const known = ["Nora", "Hale"].map((name) => ({ name, aliases: [], voiceHint: "unknown" }));
   const scene = "Nora looked at the train and Hale looked at Nora. ".repeat(6);
   for (const { code } of languages) {
-    const say = lines(code);
-    const script = `Nora | woman | child | scared\nHale | man | adult | loving\n\nNora | ${say[3]} ${say[6]}\nHale | ${say[4]} ${say[7]}\nNora | ${say[5]}`;
+    const say = heardAtHome[code];
+    const script = `Nora | woman | child | scared\nHale | man | adult | loving\n\nNora | ${say}\nHale | ${say} ${say}\nNora | ${say}`;
     const play = readDrama(script, scene, known, code);
     assert.deepEqual(
       play?.lines.map((l) => l.speaker),

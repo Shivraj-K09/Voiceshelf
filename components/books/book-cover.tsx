@@ -1,211 +1,261 @@
+import type { ReactNode } from "react";
+import { PlusIcon } from "lucide-react";
 import { cn } from "cn";
+import { clothFor, Levels } from "@/components/shared/scene";
 
-type SpineProps = {
-  /** Leave the title out for a plain cloth book with three stars. */
-  title?: string;
-  color: string;
-  /** Width and height in pixels on the 1920-pixel design. */
-  size: [width: number, height: number];
-  /** Milliseconds before its animation starts. */
-  delay?: number;
-  className?: string;
+export type CoverLook = {
+  title: string;
+  author?: string;
+  /** A finished cover, with its own title on it. */
+  image?: string;
+  /** A drawing without words. We print the title over it. */
+  art?: string;
+  /** How the title is broken into lines, so it stays clear of the drawing. */
+  print?: string;
+  colour?: string;
 };
 
-const DARK_COVERS = new Set(["#234bcc", "#1e4d3b", "#1b1b22", "#f4502a"]);
+/** Stories that play without a key. */
+export const freeBooks = {
+  "the-jungle-book": {
+    title: "The Jungle Book",
+    print: "The Jungle\nBook",
+    art: "/art/cover-jungle.svg",
+    colour: "#9c3a3c",
+  },
+} satisfies Record<string, CoverLook>;
 
-/** One closed book standing on the shelf. */
-export function Spine({ title, color, size: [width, height], delay = 0, className }: SpineProps) {
-  const ink = DARK_COVERS.has(color) ? "#fff" : "#1b1b22";
-  const fontSize = title ? Math.min(width * 0.47, (height - 60) / (title.length * 0.52)) : 23;
-  return (
-    <span
-      className={cn("group/spine block shrink-0", className)}
-      style={{ width: `${width / 16}em`, height: `${height / 16}em`, animationDelay: `${delay}ms` }}
-      aria-hidden
-    >
-      <span
-        className="relative block size-full overflow-hidden rounded-[0.4375em] transition-transform duration-300 ease-spring group-hover/spine:-translate-y-[0.7em]"
-        style={{ backgroundColor: color, color: ink }}
-      >
-        <span className="absolute inset-y-0 left-[0.25em] w-[0.25em] bg-white/22" />
-        <span className="absolute inset-y-0 right-0 w-[0.5em] bg-black/8" />
-        <span className="absolute inset-x-0 top-[0.8125em] h-[0.5em] border-y-[0.125em] border-current" />
-        <span className="absolute inset-x-0 bottom-[1em] h-[0.125em] bg-current" />
-        <span className="absolute inset-0 grid place-items-center">
-          {title ? (
-            <span
-              className="font-story leading-none font-bold tracking-[-0.045em] whitespace-nowrap [writing-mode:vertical-rl]"
-              style={{ fontSize: `${fontSize / 16}em` }}
-            >
-              {title}
-            </span>
-          ) : (
-            <svg viewBox="0 0 16 82" className="h-[5.125em]" fill="currentColor">
-              {[8, 41, 74].map((y) => (
-                <path key={y} d={`M8 ${y - 8}q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8z`} />
-              ))}
-            </svg>
-          )}
-        </span>
-      </span>
-    </span>
+/** Long titles and long words get smaller letters, so every title fits. */
+const titleSize = (title: string) =>
+  Math.min(
+    title.length > 48 ? 8 : title.length > 26 ? 10.5 : 14,
+    118 / Math.max(...title.split(/\s+/).map((w) => w.length)),
   );
-}
 
-export type Book = Omit<SpineProps, "delay">;
-
-type SpinesProps = {
-  books: Book[];
+type RealBookProps = Omit<CoverLook, "title"> & {
+  title: string;
+  /** Set the width here. Everything else follows it. */
   className?: string;
-  bookClassName?: string;
-  /** Milliseconds between neighbours. Books nearest the middle of the page go first. */
-  step?: number;
-  /** Which end of the row is nearest the middle. */
-  middle?: "left" | "right";
+  children?: ReactNode;
 };
 
-export function Spines({ books, className, bookClassName, step = 0, middle = "left" }: SpinesProps) {
+/** Fine grain, like the paper or cloth on a real cover. */
+const grain = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.25'/></filter><rect width='160' height='160' filter='url(#n)'/></svg>",
+)}")`;
+
+/**
+ * A hardcover standing in the room, turned a little so its pages show. It is a real box: two boards, a spine and a
+ * block of paper. The light comes from the left. It works for any cover.
+ */
+export function RealBook({ title, print, author, image, art, colour, className, children }: RealBookProps) {
+  const cover = colour ?? clothFor(title);
+  const board = `color-mix(in srgb, ${cover} 62%, black)`;
+  // How thick it is. The boards stand out a little past the paper, as on a real hardcover.
+  const thick = 16;
   return (
-    <div className={cn("flex min-w-0 items-end", className)}>
-      {books.map((book, index) => (
-        <Spine
-          key={index}
-          {...book}
-          delay={step * (middle === "left" ? index : books.length - 1 - index)}
-          className={cn(bookClassName, book.className)}
+    <div
+      className={cn("group/book @container relative aspect-[1/1.42] shrink-0 text-left", className)}
+      role="img"
+      aria-label={`Cover of ${title}`}
+    >
+      <div className="absolute inset-x-[2%] -bottom-[2.5%] h-[7%] rounded-[50%] bg-black/70 blur-[3.5cqw]" />
+      <div className="absolute top-[14%] -right-[7%] bottom-[1%] w-1/2 bg-black/30 blur-[8cqw]" />
+      <div className="absolute inset-0 transition-transform duration-500 ease-glide origin-bottom [transform-style:preserve-3d] [transform:perspective(950cqw)_rotateY(-29deg)] group-hover/book:[transform:perspective(950cqw)_rotateY(-20deg)]">
+        {/* The board at the back, and the paper between the boards. */}
+        <div
+          className="absolute inset-0 rounded-r-[1cqw]"
+          style={{ backgroundColor: board, transform: `translateZ(${-thick / 2}cqw)` }}
         />
-      ))}
+        <div
+          className="absolute top-[1.4%] bottom-[1.4%] bg-[linear-gradient(90deg,#0000006b,transparent_14%,transparent_82%,#00000038),repeating-linear-gradient(90deg,#fbf6ea_0_0.42cqw,#e2d8c3_0.42cqw_0.7cqw,#f4ecdb_0.7cqw_1.15cqw,#d5c9b1_1.15cqw_1.35cqw)]"
+          style={{
+            width: `${thick}cqw`,
+            left: `${100 - thick / 2 - 2.2}cqw`,
+            transform: "rotateY(90deg)",
+          }}
+        />
+        {[1, -1].map((side) => (
+          <div
+            key={side}
+            className="absolute inset-y-0"
+            style={{
+              width: "1.5cqw",
+              left: "99.25cqw",
+              backgroundColor: `color-mix(in srgb, ${cover} ${side > 0 ? 78 : 50}%, black)`,
+              transform: `translateZ(${side * (thick / 2 - 0.75)}cqw) rotateY(90deg)`,
+            }}
+          />
+        ))}
+        <div
+          className="absolute inset-0 overflow-hidden rounded-r-[1cqw] bg-cover bg-center text-white"
+          style={{
+            backgroundColor: cover,
+            backgroundImage: image || art ? `url("${image ?? art}")` : undefined,
+            transform: `translateZ(${thick / 2}cqw)`,
+          }}
+        >
+          {!image && (
+            <p
+              className="absolute top-[7%] left-[15%] line-clamp-6 w-[78%] pb-[0.2em] font-heading leading-[1.04] font-bold tracking-[-0.03em] whitespace-pre-line [text-shadow:0_0.4cqw_0.8cqw_#00000040]"
+              style={{ fontSize: `${print ? 12.4 : titleSize(title)}cqw` }}
+            >
+              {print ?? title}
+            </p>
+          )}
+          {author && (
+            <p className="absolute bottom-[6%] left-[15%] text-[4.7cqw] font-medium text-white/75">{author}</p>
+          )}
+          {children}
+          <div className="absolute inset-0 opacity-45 mix-blend-overlay" style={{ backgroundImage: grain }} />
+          {/* The fold beside the spine, where the board bends when the book opens. */}
+          <div className="absolute inset-y-0 left-0 w-[11%] bg-[linear-gradient(90deg,#00000066,#ffffff26_16%,#ffffff12_44%,#0000004d_58%,#00000059_64%,#ffffff33_76%,transparent)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(105deg,#ffffff1f,#ffffff38_24%,transparent_46%,#0000002b)]" />
+          <div className="absolute inset-0 rounded-r-[1cqw] shadow-[inset_-0.5cqw_0_0.4cqw_#ffffff38,inset_0_0.5cqw_0.4cqw_#ffffff2e,inset_0_-0.7cqw_0.7cqw_#00000047]" />
+        </div>
+      </div>
     </div>
   );
 }
 
-const STARS = [
-  [36, 25, 5],
-  [142, 25, 5],
-  [31, 77, 5],
-  [143, 87, 7],
-  [40, 157, 5],
-  [138, 160, 3.5],
-  [90, 180, 7],
-];
-
-type JacketProps = {
-  expression?: "smile" | "curious" | "wink";
-  /** Small line above the title. */
-  label: string;
-  title: string;
-  color?: string;
-  className?: string;
-};
-
-/** The front cover we draw for a book. */
-export function Jacket({ label, title, color = "#192450", expression, className }: JacketProps) {
+/** A book that is still waiting to be chosen. */
+export function EmptyBook({ title, className }: { title: string; className?: string }) {
   return (
-    <svg
-      viewBox="0 0 175 237"
-      className={cn("block w-auto shrink-0", className)}
-      role="img"
-      aria-label={`Cover of ${label} ${title}`}
-    >
-      <rect x={4} y={6} width={167} height={214} rx={9} fill="#101836" />
-      <rect x={2} y={4} width={167} height={213} rx={8} fill="#fff1cb" />
-      <path d="M8 210h157M8 212.5h157M8 215h157" stroke="#c2a576" strokeWidth={0.7} />
-      {!expression && <path d="M127 208h18v28l-9-6.5-9 6.5z" fill="#f4502a" />}
-      <rect width={168} height={208} rx={8} fill={color} />
-      <path d="M8 0h5v208H8q-8 0-8-8V8q0-8 8-8z" fill={expression ? "#ffffff22" : "#303f7d"} />
-      <path d="M12.5 0v208" stroke="#101836" strokeWidth={2.6} />
-      <path d="M0 17h13M0 20.5h13M0 187.5h13M0 191h13" stroke="#ffd774" strokeWidth={1.2} />
-      <rect x={20} y={7} width={141} height={193} rx={5} fill="none" stroke="#ffd774" strokeWidth={0.92} />
-      <text
-        x={90.5}
-        y={27}
-        textAnchor="middle"
-        fill="#ffd774"
-        className="font-sans text-[9px] font-bold tracking-[0.22em]"
-      >
-        {label.toUpperCase()}
-      </text>
-      <text
-        x={90.5}
-        y={54}
-        textAnchor="middle"
-        fill="#fff4d7"
-        className="font-story text-[25px] font-bold tracking-[-0.04em]"
-      >
+    <RealBook title="" colour="#4b5ba6" className={className}>
+      <span className="absolute inset-[4.5cqw_4.5cqw_4.5cqw_11.5cqw] rounded-[3cqw] border-[max(1px,0.6cqw)] border-dashed border-white/45" />
+      <span className="absolute top-[9%] left-[18.5%] w-[60%] font-heading text-[14cqw] leading-[1.04] font-bold tracking-[-0.035em]">
         {title}
-      </text>
-      <g fill="#ffd774">
-        {STARS.map(([x, y, r]) => (
-          <path
-            key={`${x}-${y}`}
-            d={`M${x} ${y - r}q${r * 0.15} ${r * 0.85} ${r} ${r}-${r * 0.85} ${r * 0.15}-${r} ${r}-${r * 0.15}-${r * 0.85}-${r}-${r} ${r * 0.85}-${r * 0.15} ${r}-${r}z`}
-          />
-        ))}
-        <path d="M35 177.5h40v1.2H35zM105 177.5h40v1.2h-40z" />
-        <rect x={56} y={82} width={18} height={3} rx={1.5} />
-        <rect x={106} y={82} width={18} height={3} rx={1.5} />
-      </g>
-      {[65, 116].map((x) =>
-        expression === "wink" && x === 116 ? (
-          <path key={x} d="M101 115q15-19 30 0" fill="none" stroke="white" strokeWidth={6} strokeLinecap="round" />
-        ) : (
-          <g key={x}>
-            <circle cx={x} cy={110} r={19} fill="#fff" />
-            <circle cx={x + (expression === "curious" ? -6 : 6)} cy={111} r={10.5} fill="#101836" />
-            <circle cx={x + (expression === "curious" ? -2.5 : 9.5)} cy={105} r={3} fill="#fff" />
-          </g>
-        ),
-      )}
-      <rect x={44} y={129} width={16} height={7} rx={3.5} fill="#ff927e" />
-      <rect x={121} y={129} width={16} height={7} rx={3.5} fill="#ff927e" />
-      {expression === "curious" ? (
-        <ellipse cx={90} cy={142} rx={6} ry={8} fill="#ff8662" stroke="#fff4d7" strokeWidth={2.76} />
-      ) : (
-        <path d="M77 135q13.5 5 27 0-13 28-27 0z" fill="#ff8662" stroke="#fff4d7" strokeWidth={2.76} />
-      )}
-    </svg>
+      </span>
+      <span className="absolute bottom-[9%] left-[18.5%] grid size-[20cqw] place-items-center rounded-[5.5cqw] bg-white text-ink">
+        <PlusIcon className="size-[9cqw]" />
+      </span>
+    </RealBook>
   );
 }
 
-/** Keep the artwork intact. The face is a separate layer. */
-export function ShelfJacket({ image, title, className }: { image?: string; title: string; className?: string }) {
-  if (!image) {
-    const words = title.split(" ");
-    return (
-      <Jacket
-        label={words.length > 1 ? words.shift()!.slice(0, 10) : "Voiceshelf"}
-        title={words.join(" ").slice(0, 10)}
-        className={className}
-      />
-    );
-  }
+const spines = [
+  ["#f3ede0", "#1b2350"],
+  ["#e9684f", "#ffffff"],
+  ["#c6ceff", "#1b2660"],
+  ["#ffc94d", "#3b2508"],
+  ["#2f8672", "#ffffff"],
+  ["#a9e9d5", "#0b3d33"],
+  ["#7a4b8c", "#ffffff"],
+  ["#e9b872", "#3b2508"],
+];
+/** The narrator is always first. Everybody else keeps the colour of their place in the cast. */
+export const spineFor = (place: number) => spines[place ? 1 + ((place - 1) % (spines.length - 1)) : 0];
+
+/** One person as a small closed book. */
+export function Spine({ place, className, children }: { place: number; className?: string; children?: ReactNode }) {
+  const [colour, ink] = spineFor(place);
   return (
-    <svg
-      viewBox="0 0 175 237"
-      role="img"
-      aria-label={"Cover of " + title}
-      className={cn("block w-auto shrink-0", className)}
+    <span
+      className={cn("relative block overflow-hidden rounded-t-[0.3em] rounded-b-[1px]", className)}
+      style={{ backgroundColor: colour, color: ink }}
     >
-      <rect x="3" y="4" width="171" height="216" rx="6" fill="#452c22" />
-      <rect x="3" y="3" width="169" height="215" rx="6" fill="#fff1d9" />
-      <path d="M9 215H169M9 212H169" stroke="#c7a884" />
-      <svg width="173" height="210" className="overflow-hidden rounded-md">
-        <rect width="173" height="210" fill="#eee8dd" />
-        <image href={image} width="173" height="210" preserveAspectRatio="xMidYMid meet" />
-        <path d="M5 0V210" stroke="#0002" strokeWidth="10" />
-        <path d="M9 0V210" stroke="#fff4" strokeWidth="2" />
-      </svg>
-      <g className="drop-shadow-sm">
-        {[68, 111].map((x) => (
-          <g key={x}>
-            <circle cx={x} cy="128" r="16" fill="white" stroke="#1b1b22" strokeWidth="1.6" />
-            <circle cx={x + 4} cy="129" r="9" fill="#1b1b22" />
-            <circle cx={x + 7} cy="125" r="3" fill="white" />
-          </g>
+      <span className="absolute inset-0 bg-[linear-gradient(90deg,#00000038,#ffffff2e_28%,transparent_60%,#0000002e)]" />
+      <span className="absolute inset-x-0 top-[6%] h-0.5 bg-current opacity-30" />
+      <span className="absolute inset-x-0 bottom-[6%] h-0.5 bg-current opacity-30" />
+      {children}
+    </span>
+  );
+}
+
+/** Characters land on the shelf as they are found. */
+export function CastShelf({ names, className }: { names: string[]; className?: string }) {
+  const shown = names.slice(0, 5);
+  return (
+    <div className={cn("w-full max-w-117.5", className)} aria-label="Characters found so far" role="group">
+      <ul className="flex h-41 items-end justify-center gap-1.75 lg:h-55 lg:gap-2.5">
+        {shown.map((name, place) => (
+          <li
+            key={name}
+            className="w-12 animate-shelve lg:w-16"
+            style={{ height: `${[86, 100, 92, 76, 97][place]}%`, animationDelay: `${place * 120}ms` }}
+          >
+            <Spine place={place} className="size-full">
+              <span className="absolute inset-x-0 top-[10%] bottom-[10%] flex rotate-180 items-center truncate px-2 font-heading text-[0.9375rem] leading-none font-semibold [writing-mode:vertical-rl] lg:text-[1.0625rem]">
+                {name}
+              </span>
+            </Spine>
+          </li>
         ))}
-        <path d="M79 149Q90 152 101 149Q90 172 79 149Z" fill="#fa785e" stroke="white" strokeWidth="2.5" />
-        <path d="M52 147h9m57 0h9" stroke="#ff9b89" strokeWidth="6" strokeLinecap="round" />
-      </g>
-    </svg>
+        <li className="grid h-[86%] w-12 place-items-center rounded-t-[0.3em] border-[1.5px] border-b-0 border-dashed border-white/40 bg-white/5 text-glow lg:w-16">
+          <Levels />
+        </li>
+      </ul>
+      <div className="h-1.5 rounded-full bg-glow" />
+    </div>
+  );
+}
+
+/** The book opens and its pages turn while we get it ready. Text size sets how large it is. */
+export function OpeningBook({ title, colour, className }: { title: string; colour: string; className?: string }) {
+  const half = "absolute top-[2.2em] left-[10.5em] h-[23em] w-[16.25em] origin-left rounded-r-[0.2em]";
+  const paper = "bg-[linear-gradient(90deg,#cdbfa6,#f0e9db_16%,#fbf7ef_50%,#f6f0e4)]";
+  return (
+    <div className={cn("relative h-[27.5em] w-[27.5em] shrink-0 [perspective:75em]", className)} aria-hidden>
+      <div className="absolute inset-x-[2em] bottom-0 h-[3em] rounded-full bg-black/50 blur-[1.2em]" />
+      <div
+        className={cn(half, "-translate-y-[0.4em] h-[23.9em] w-[16.9em]")}
+        style={{ backgroundColor: `color-mix(in srgb, ${colour} 48%, black)` }}
+      />
+      <div className={cn(half, "translate-[0.35em] bg-[#cfc5b2]")} />
+      <div className={cn(half, paper, "flex flex-col items-center justify-center gap-[1.1em] px-[2em] text-center")}>
+        <p className="line-clamp-5 font-story text-[1.9em] leading-[1.15] font-medium text-[#26352f]">{title}</p>
+        <span className="h-px w-[2.2em] bg-[#26352f]/40" />
+      </div>
+      <div
+        className={cn(half, "[transform:rotateY(-156deg)]")}
+        style={{ backgroundColor: colour, boxShadow: `inset 0 0 0 0.45em ${colour}, inset 0 0 0 20em #ffffff8c` }}
+      />
+      {[0, 1.6, 3.2].map((delay) => (
+        <div key={delay} className={cn(half, paper, "animate-leaf")} style={{ animationDelay: `${delay}s` }} />
+      ))}
+      <div className="absolute inset-y-[1em] left-[2.5em] w-[17em] bg-[radial-gradient(closest-side,#ffd98a5c,transparent)]" />
+    </div>
+  );
+}
+
+const sheet = "bg-[#fcf8f0] text-[#26304f]";
+
+/** The last two pages: who spoke, and the end. */
+export function LastPages({ title, names, colour }: { title: string; names: string[]; colour: string }) {
+  return (
+    <div className="@container relative w-full max-w-180">
+      <div className="absolute inset-x-[4%] -bottom-[6%] h-[18%] rounded-full bg-black/45 blur-2xl" />
+      <div
+        className="relative grid min-h-[58cqw] grid-cols-2 rounded-[1cqw] p-[1.4cqw] text-center font-story"
+        style={{ backgroundColor: `color-mix(in srgb, ${colour} 42%, black)` }}
+      >
+        <div
+          className={cn(
+            sheet,
+            "flex flex-col items-center justify-center rounded-l-[0.6cqw] rounded-tr-[60%_2.2cqw] bg-[linear-gradient(90deg,#f3ebdc,#fcf8f0_55%,#f1e8d8_86%,#c9ba9f)] px-[5cqw] py-[4cqw] shadow-[-0.4cqw_0.4cqw_0_#ebe3d4,-0.8cqw_0.8cqw_0_#cfc5b2,0_0.8cqw_0_#cfc5b2]",
+          )}
+        >
+          <p className="mb-[1.4cqw] text-[max(0.75rem,2.4cqw)] opacity-70">With the voices of</p>
+          <ul className="text-[max(0.9375rem,3.3cqw)] leading-[1.4]">
+            {names.slice(0, 6).map((name) => (
+              <li key={name} className="line-clamp-1">
+                {name}
+              </li>
+            ))}
+          </ul>
+          {names.length > 6 && <p className="text-[max(0.75rem,2.4cqw)] opacity-70">and {names.length - 6} more</p>}
+        </div>
+        <div
+          className={cn(
+            sheet,
+            "flex flex-col items-center justify-center rounded-r-[0.6cqw] rounded-tl-[60%_2.2cqw] bg-[linear-gradient(90deg,#bfb094,#ede3d2_11%,#fcf8f0_40%,#f6efe2)] px-[4cqw] py-[4cqw] shadow-[0.4cqw_0.4cqw_0_#ebe3d4,0.8cqw_0.8cqw_0_#cfc5b2,0_0.8cqw_0_#cfc5b2]",
+          )}
+        >
+          <h2 className="text-[max(1.875rem,7.8cqw)] leading-none font-medium tracking-tight">The end</h2>
+          <span className="my-[2.6cqw] h-px w-[5.5cqw] bg-current opacity-40" />
+          <p className="line-clamp-2 text-[max(0.8125rem,2.7cqw)] leading-snug opacity-70">{title}</p>
+        </div>
+      </div>
+    </div>
   );
 }

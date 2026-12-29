@@ -1,23 +1,12 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import {
-  ArrowUpIcon,
-  ArrowUpRightIcon,
-  AudioLinesIcon,
-  BookOpenIcon,
-  MicIcon,
-  PauseIcon,
-  PlayIcon,
-  RotateCcwIcon,
-  SparkleIcon,
-  XIcon,
-} from "lucide-react";
-import { Character, Portrait } from "@/components/shared/character";
+import { ArrowUpIcon, AudioLinesIcon, MicIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { LogoMark } from "@/components/shared/logo";
+import { Levels, useNight } from "@/components/shared/scene";
 import { KeyField } from "@/components/shared/screen";
-import { cast } from "@/lib/demo/demo-books";
+import { cn } from "@/lib/utils";
 import { type Language } from "@/lib/languages";
 import { askStory, hearQuestion, sayAnswer, type HeardLine } from "@/lib/play/ask";
 
@@ -39,12 +28,8 @@ export type Prepared = { question: string; answer?: string; clip?: string };
 /** Longer questions are cut off here. Saaras takes at most half a minute in one request. */
 const longest = 25_000;
 
-const WAVE = [10, 18, 30, 13, 45, 56, 30, 21, 36, 17, 8];
-
 type AskNarratorProps = {
   language: Language;
-  /** Where the story stopped, such as "Page 3". */
-  place: string;
   heard: HeardLine[];
   /** People who come later in the book. */
   later: string[];
@@ -55,7 +40,6 @@ type AskNarratorProps = {
   prepared: Prepared[];
   apiKey: string;
   onKey: (key: string) => void;
-  onBack: () => void;
   open: boolean;
   onClose: () => void;
 };
@@ -66,9 +50,10 @@ const same = (text: string) =>
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .trim();
 
-/** The story is paused and the narrator takes a question. */
+/** The story is paused, and it answers questions from what was heard. */
 export function AskNarrator(props: AskNarratorProps) {
-  const { language, place, heard, later, skipped, voice, prepared, apiKey, onKey, onBack, open, onClose } = props;
+  const { language, heard, later, skipped, voice, prepared, apiKey, onKey, open, onClose } = props;
+  const night = useNight();
   const panel = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const dismiss = useEffectEvent(onClose);
@@ -233,43 +218,29 @@ export function AskNarrator(props: AskNarratorProps) {
   const listening = step === "listening";
   const thinking = step === "thinking" || step === "hearing";
   const answered = step === "answer";
-  const prompt = {
-    start: "What’s on your mind?",
-    writing: "What’s on your mind?",
-    listening: "Listening…",
-    hearing: "Writing it down…",
-    thinking: "Thinking…",
-    answer: "Narrator",
-    key: "Add your Sarvam key",
-    failed: "No answer yet",
-    "microphone-off": "Microphone is off",
-    "not-heard": "I didn’t catch that",
-  }[step];
   const message =
     step === "failed"
-      ? problem
+      ? problem || "No answer yet."
       : step === "microphone-off"
-        ? "Allow microphone access in your browser, or type below."
+        ? "The microphone is off. Allow it in your browser, or type below."
         : step === "not-heard"
-          ? "Try speaking again or type your question."
+          ? "I didn’t catch that. Try speaking again, or type your question."
           : "";
   const retry = () => (step === "failed" && asked ? ask(asked) : listen());
   const write = () => {
     setStep("writing");
     requestAnimationFrame(() => input.current?.focus());
   };
-  const action = "flex min-h-11 items-center justify-center gap-2 font-bold text-leaf hover:underline";
-  const returnButton = (
-    <Button variant="ink" size="pill-sm" className="h-13 w-full" onClick={onBack}>
-      <PlayIcon /> Back to story
-    </Button>
-  );
+  const quiet =
+    "flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-muted-foreground hover:text-foreground";
+  const name = "text-[0.9063rem] font-semibold";
 
   return (
     <dialog
       ref={panel}
-      aria-label="Ask the narrator"
-      className="narrator-panel z-40 text-foreground"
+      aria-label="Ask a question"
+      className="ask-panel night z-40"
+      style={night}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -282,65 +253,44 @@ export function AskNarrator(props: AskNarratorProps) {
         onPause={() => setSpeaking(false)}
         onEnded={() => setSpeaking(false)}
       />
-      <div className="flex h-full flex-col gap-3 lg:gap-6">
-        <header className="flex shrink-0 items-center gap-3 lg:border-b lg:border-leaf/15 lg:pb-6">
-          <BookOpenIcon className="hidden size-7 text-leaf lg:block" />
-          <Portrait kind="spectacles" color={cast.narrator.color} className="size-12 lg:hidden" />
-          <div className="min-w-0 grow">
-            <h2 className="text-xl font-extrabold lg:text-2xl lg:text-leaf">
-              <span className="lg:hidden">{listening || thinking || answered ? prompt : "Ask the narrator"}</span>
-              <span className="hidden lg:inline">Ask the narrator</span>
-            </h2>
-            <p className="text-sm text-leaf lg:hidden">
-              {answered
-                ? speaking
-                  ? "Speaking"
-                  : "Only what you’ve heard so far."
-                : listening
-                  ? "Tap Done when you finish."
-                  : "Only what you’ve heard so far."}
-            </p>
+      <div className="flex h-full flex-col">
+        <header className="flex shrink-0 items-start justify-between gap-4 px-6.5 pt-5.5 pr-5 pb-2 lg:pt-6.5">
+          <div>
+            <h2 className="text-[1.375rem] leading-tight font-medium tracking-tight lg:text-2xl">Ask a question</h2>
+            <p className="mt-1 text-[0.9063rem] text-muted-foreground">No spoilers, only what you’ve heard</p>
           </div>
           <Button
-            variant="ghost"
-            size="icon-lg"
-            className="rounded-full lg:bg-white/70"
+            variant="dark"
+            size="square"
+            className="size-11 rounded-[0.75rem] lg:hidden"
             aria-label="Close and stay paused"
             onClick={onClose}
           >
             <XIcon />
           </Button>
         </header>
-        <div className="narrator-body flex min-h-0 grow flex-col overflow-y-auto overscroll-contain">
+        <div className="min-h-0 grow overflow-y-auto overscroll-contain px-6.5 py-4">
           <div
-            className={cn(
-              "relative mx-auto hidden shrink-0 justify-center rounded-sm border-b-4 border-foreground pt-4 lg:flex",
-              // The narrator stands under the speech bubble while answering.
-              answered ? "order-last mt-10 w-60" : "mb-8 w-40",
-            )}
+            key={step}
+            className="animate-arrive space-y-6 text-[1.0625rem] leading-normal lg:text-lg"
+            aria-live="polite"
           >
-            <SparkleIcon className="absolute top-10 left-1 size-6 fill-poppy text-poppy" />
-            <Character
-              kind="spectacles"
-              color={cast.narrator.color}
-              mood={answered && speaking ? "talking" : "idle"}
-              className={answered ? "h-54" : "h-36"}
-            />
-            <SparkleIcon className="absolute top-18 right-2 size-4 fill-leaf text-leaf" />
-          </div>
-          <div key={step} className="animate-arrive" aria-live="polite">
-            {!answered && <h3 className="hidden text-center text-3xl font-extrabold text-leaf lg:block">{prompt}</h3>}
+            {asked && (answered || thinking || step === "failed" || step === "key") && (
+              <div>
+                <p className={cn(name, "text-muted-foreground")}>You</p>
+                <p className="mt-1 break-words">{asked}</p>
+              </div>
+            )}
             {message ? (
-              <div className="mt-2 text-center lg:mt-6 lg:text-xl">
-                <p className="font-bold lg:hidden">{prompt}</p>
+              <div>
                 <p>{message}</p>
-                <button className={action + " mx-auto"} onClick={retry}>
+                <button className={quiet} onClick={retry}>
                   Try again
                 </button>
               </div>
             ) : step === "key" ? (
               <form
-                className="mt-3 space-y-3 lg:mt-8"
+                className="space-y-4"
                 onSubmit={(event) => {
                   event.preventDefault();
                   const key = keyDraft.trim();
@@ -351,8 +301,8 @@ export function AskNarrator(props: AskNarratorProps) {
                   else void ask(asked, key);
                 }}
               >
-                <p className="text-sm lg:text-center lg:text-lg">
-                  Your own questions need a key. An answer costs less than ₹1, and the key is never saved.
+                <p className="text-base">
+                  Your own questions need a Sarvam key. An answer costs less than ₹1, and the key is never saved.
                 </p>
                 <KeyField
                   id="ask-key"
@@ -361,27 +311,30 @@ export function AskNarrator(props: AskNarratorProps) {
                   visible={keyVisible}
                   onToggle={() => setKeyVisible(!keyVisible)}
                 />
-                <Button type="submit" variant="ink" size="pill-sm" className="h-12 w-full" disabled={!keyDraft.trim()}>
+                <Button type="submit" variant="light" size="bar" className="w-full" disabled={!keyDraft.trim()}>
                   Continue
                 </Button>
               </form>
-            ) : answered ? (
-              <>
-                <p className="ml-auto w-fit max-w-[88%] rounded-3xl rounded-br-md bg-sun px-4 py-2 text-[0.9375rem] font-bold break-words lg:px-5 lg:py-3 lg:text-lg">
-                  {asked}
+            ) : answered || thinking ? (
+              <div>
+                <p className={cn(name, "flex items-center gap-2.25 text-glow")}>
+                  {speaking || thinking ? <Levels /> : <LogoMark className="h-3.75 w-4.5" />}
+                  Voiceshelf
                 </p>
-                <div className="narrator-answer relative mt-3 rounded-3xl bg-white px-5 py-4 lg:mt-6 lg:px-7 lg:py-6">
-                  <p
-                    lang={held ? undefined : language}
-                    className="text-[1.0625rem] leading-normal font-medium text-pretty lg:text-[1.3125rem]"
-                  >
-                    {held ? "You skipped some of the story, and I don’t want to spoil it for you." : answer}
+                {thinking ? (
+                  <p className="mt-1.5 text-muted-foreground">
+                    {step === "hearing" ? "Writing it down…" : "Thinking…"}
                   </p>
-                  <div className="mt-3 flex min-h-10 items-center gap-3 lg:mt-5">
+                ) : (
+                  <>
+                    <p lang={held ? undefined : language} className="mt-1.5 text-pretty">
+                      {held ? "You skipped some of the story, and I don’t want to spoil it for you." : answer}
+                    </p>
                     {held ? (
                       <Button
-                        size="pill-sm"
-                        className="h-11 bg-leaf px-5 text-white hover:bg-leaf/85"
+                        variant="dark"
+                        size="small"
+                        className="mt-4"
                         onClick={() => {
                           setAnyway(true);
                           void ask(asked, apiKey, true);
@@ -390,105 +343,41 @@ export function AskNarrator(props: AskNarratorProps) {
                         Tell me anyway
                       </Button>
                     ) : sound ? (
-                      <>
-                        <Button
-                          size="icon-lg"
-                          className="size-10 rounded-full bg-leaf text-white hover:bg-leaf/85 lg:size-11"
-                          aria-label={speaking ? "Pause the answer" : "Play the answer"}
-                          onClick={() => (speaking ? player.current?.pause() : void player.current?.play())}
-                        >
-                          {speaking ? <PauseIcon /> : <PlayIcon />}
-                        </Button>
-                        <button
-                          className={action}
-                          onClick={() => {
-                            player.current!.currentTime = 0;
-                            void player.current!.play();
-                          }}
-                        >
-                          <RotateCcwIcon size={17} /> Replay
-                        </button>
-                      </>
+                      <button
+                        className={cn(quiet, "mt-1")}
+                        onClick={() => (speaking ? player.current?.pause() : void player.current?.play())}
+                      >
+                        {speaking ? <PauseIcon className="size-4.5" /> : <PlayIcon className="size-4.5" />}
+                        {speaking ? "Pause" : "Hear it"}
+                      </button>
                     ) : (
                       voiceComing && (
-                        <p className="flex items-center gap-2 text-sm font-semibold text-leaf lg:text-base">
-                          <AudioLinesIcon className="size-5 motion-safe:animate-pulse" /> Getting the voice ready…
+                        <p className={cn(quiet, "mt-1")}>
+                          <AudioLinesIcon className="size-4.5 motion-safe:animate-pulse" /> Getting the voice ready…
                         </p>
                       )
                     )}
-                    <button className={action + " ml-auto lg:hidden"} onClick={write}>
-                      Ask again
-                    </button>
-                  </div>
-                  <svg
-                    viewBox="0 0 40 22"
-                    className="absolute top-full left-1/2 -mt-px hidden w-9 -translate-x-1/2 lg:block"
-                    aria-hidden
-                  >
-                    <path d="M0 0h40L20 22z" fill="white" />
-                  </svg>
-                </div>
-              </>
-            ) : listening || thinking ? (
-              <div className="flex flex-col items-center gap-2 pt-1 lg:gap-9 lg:pt-10">
-                <div className="flex h-12 items-center gap-1" aria-hidden>
-                  {WAVE.map((height, i) => (
-                    <span
-                      key={i}
-                      className="w-1.5 animate-wave rounded-full bg-leaf"
-                      style={{ height: height / 16 + "rem", animationDelay: i * -130 + "ms" }}
-                    />
-                  ))}
-                </div>
-                <p className="font-story text-xl break-words lg:text-3xl">
-                  {listening ? "Ask anything about the story so far." : step === "hearing" ? "" : asked}
-                </p>
+                  </>
+                )}
+              </div>
+            ) : listening ? (
+              <div className="flex items-center gap-3 text-glow">
+                <Levels className="h-6 [&>span]:w-1" />
+                <p className="text-foreground">Listening. Tap Done when you finish.</p>
               </div>
             ) : (
-              <>
-                <p className="mt-4 hidden text-center text-xl text-leaf lg:block">
-                  I’ll only use what you’ve heard so far.
-                </p>
-                <div className="mt-3 flex flex-col gap-3 lg:mt-10">
-                  {prepared.slice(0, 2).map(({ question: suggestion }, i) => (
-                    <button
-                      key={suggestion}
-                      className={
-                        "items-center justify-between gap-2 rounded-2xl text-left font-bold text-leaf transition-colors lg:bg-white/80 lg:p-5 lg:text-xl lg:text-foreground lg:hover:bg-white " +
-                        "flex"
-                      }
-                      onClick={() => void ask(suggestion)}
-                    >
-                      <span className="text-sm font-medium text-muted-foreground lg:hidden">
-                        {i ? "" : "Try asking"}
-                      </span>
-                      {suggestion}
-                      <ArrowUpRightIcon className="hidden shrink-0 lg:block" />
-                    </button>
-                  ))}
-                </div>
-              </>
+              <p className="text-muted-foreground">Ask about a person, a place or anything that happened so far.</p>
             )}
           </div>
         </div>
-        <footer className="flex shrink-0 flex-col items-center gap-2 lg:gap-4">
+        <footer className="shrink-0 space-y-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {listening || thinking ? (
-            <>
-              <Button
-                variant="ink"
-                size="pill-sm"
-                className="h-14 w-full lg:bg-leaf"
-                onClick={() => {
-                  if (listening) return recorder.current?.stop();
-                  work.current?.abort();
-                  setStep("start");
-                }}
-              >
-                {listening ? "Done speaking" : "Cancel question"}
-              </Button>
+            <div className="flex gap-2">
               {listening && (
-                <button
-                  className={action}
+                <Button
+                  variant="dark"
+                  size="bar"
+                  className="grow"
                   onClick={() => {
                     work.current?.abort();
                     recorder.current?.stop();
@@ -496,45 +385,68 @@ export function AskNarrator(props: AskNarratorProps) {
                   }}
                 >
                   Type instead
-                </button>
+                </Button>
               )}
-            </>
-          ) : (
-            <form
-              className={
-                "narrator-input w-full items-center gap-3 lg:flex lg:rounded-full lg:bg-white lg:p-2 " +
-                (answered || step === "key" ? "hidden" : "flex")
-              }
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (draft.trim()) void ask(draft.trim());
-              }}
-            >
-              <input
-                ref={input}
-                maxLength={400}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                aria-label="Your question"
-                placeholder={answered ? "Ask another question…" : "Type a question…"}
-                className="h-14 min-w-0 grow rounded-full border bg-white px-5 text-base outline-none focus:ring-2 focus:ring-leaf lg:border-none lg:text-xl"
-              />
               <Button
-                type={draft.trim() ? "submit" : "button"}
-                key={draft.trim() ? "send" : "mic"}
-                variant="sun"
-                size="icon-lg"
-                className="size-14 rounded-full lg:bg-leaf lg:text-white lg:hover:bg-leaf/85"
-                aria-label={draft.trim() ? "Send question" : "Ask by voice"}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={draft.trim() ? undefined : () => void listen()}
+                variant={listening ? "light" : "dark"}
+                size="bar"
+                className="grow"
+                onClick={() => {
+                  if (listening) return recorder.current?.stop();
+                  work.current?.abort();
+                  setStep("start");
+                }}
               >
-                {draft.trim() ? <ArrowUpIcon /> : <MicIcon />}
+                {listening ? "Done" : "Cancel"}
               </Button>
-            </form>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {prepared
+                  .filter(({ question }) => same(question) !== same(asked))
+                  .slice(0, 2)
+                  .map(({ question }) => (
+                    <button
+                      key={question}
+                      className="min-h-11 rounded-[0.6875rem] border border-white/22 px-3.5 py-2 text-left text-[0.9063rem] font-medium hover:bg-white/8"
+                      onClick={() => void ask(question)}
+                    >
+                      {question}
+                    </button>
+                  ))}
+              </div>
+              <form
+                className="flex h-15 items-center rounded-2xl border border-input bg-black/25 pr-1 pl-4.5 focus-within:ring-3 focus-within:ring-ring/60"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (draft.trim()) void ask(draft.trim());
+                }}
+              >
+                <input
+                  ref={input}
+                  maxLength={400}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  aria-label="Your question"
+                  placeholder="Ask about this story"
+                  className="h-full min-w-0 grow bg-transparent text-base outline-none placeholder:text-muted-foreground"
+                />
+                <Button
+                  type={draft.trim() ? "submit" : "button"}
+                  key={draft.trim() ? "send" : "mic"}
+                  variant="light"
+                  size="square"
+                  className="rounded-xl"
+                  aria-label={draft.trim() ? "Send question" : "Ask by voice"}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={draft.trim() ? undefined : () => void listen()}
+                >
+                  {draft.trim() ? <ArrowUpIcon /> : <MicIcon />}
+                </Button>
+              </form>
+            </>
           )}
-          <p className="hidden font-medium text-muted-foreground lg:block">Paused at {place}</p>
-          {!listening && !thinking && <div className="w-full lg:hidden">{returnButton}</div>}
         </footer>
       </div>
     </dialog>

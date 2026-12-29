@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // An older free story. Links to it are still out there.
+  redirects: async () => [
+    { source: "/listen/the-last-train", destination: "/listen/the-jungle-book", permanent: false },
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
