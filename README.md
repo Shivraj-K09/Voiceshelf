@@ -4,9 +4,9 @@
 
 Voiceshelf turns a book into a full-cast audiobook. Every character gets their own voice, and the words light up as they are spoken.
 
-**[Try it](https://tryvoiceshelf.vercel.app)** · **[Watch the demo](https://youtu.be/AdbFnWbrOJo)** (48 seconds)
+**[Try it](https://tryvoiceshelf.vercel.app)** · **[Watch the demo](https://youtu.be/d2F0ort_Q2Y)** (2 minutes)
 
-[![Watch the Voiceshelf demo](docs/demo.jpg)](https://youtu.be/AdbFnWbrOJo)
+[![Watch the Voiceshelf demo](docs/demo.jpg)](https://youtu.be/d2F0ort_Q2Y)
 
 ## Why
 
