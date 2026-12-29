@@ -51,14 +51,14 @@ flowchart LR
 
 **From a long book to a 30-minute play**
 
-A film does not show every page, and neither does Voiceshelf. Sarvam 105B first reads the whole book, all parts at the same time. It notes who the people are, how old they are and how they talk, and how much each scene matters. A story editor then chooses the scenes that tell the main story from beginning to end, and the narrator bridges the gaps. You hear the first 3 minutes for about ₹6 to ₹10, and then decide. A full 30-minute play costs about ₹60. Reading every word of a 1,000-page book aloud would cost about ₹5,000.
+A film does not show every page, and neither does Voiceshelf. A book file also holds pages nobody wants to hear, such as the licence, the contents and the index. So Sarvam 105B first finds where the story starts and ends, in any language. If it is not sure, nothing is cut. Then it reads the whole book, all parts at the same time. It notes who the people are, how old they are and how they talk, and how much each scene matters. A story editor then chooses the scenes that tell the main story from beginning to end, and the narrator bridges the gaps. You hear the first 3 minutes for about ₹6 to ₹10, and then decide. A full 30-minute play costs about ₹60. Reading every word of a 1,000-page book aloud would cost about ₹5,000.
 
 **What makes it sound like a play**
 
-- **Written for actors.** The voice only gets words, so the feeling has to be in the words. Each scene is written again as real talk: full sentences, people who want something from each other, and almost no narrator.
+- **Written for actors.** The voice only gets words, so the feeling has to be in the words. Each scene is written again as real talk: full sentences, people who want something from each other, and almost no narrator. The voice cannot tell a happy "!" from a shocked one, so a line must show its feeling even without the marks.
 - **Music that follows the story.** DeepSeek plans where music comes and goes, and picks one of 617 pieces by feeling, speed and instruments. More than half of a scene has no music, it leaves slowly under the next words, and a book never plays the same piece twice. You can turn it off.
 - **Room to breathe.** The voice hurries over full stops, so the player finds each one in the sound and gives it a real pause. No words are changed.
-- **A voice for each kind of person.** The app picks voices by character, and keeps them far apart in height, so you can tell people apart with closed eyes. It never bends a voice to show a feeling, because that sounded robotic in our listening tests.
+- **A voice for each kind of person.** The app picks voices by character, and keeps them far apart in height, so you can tell people apart with closed eyes. It never bends a voice to show a feeling, because that sounded robotic in our listening tests. Children get a light grown-up voice, as in most audiobooks, because a cartoon voice is tiring after ten minutes.
 
 When you choose to hear every word, or a scene could not be written as a play, the app works line by line:
 
@@ -78,7 +78,7 @@ When you choose to hear every word, or a scene could not be written as a play, t
 | Pause and ask, without spoilers                  | Working with your key. It answers only from what you have heard |
 | Asking by voice with Saaras                      | Built, still being tested                                       |
 | Scanned books with Document AI                   | Works, also with photos of the pages                            |
-| Tap a line to translate it with Sarvam Translate | Works with your key. Free in the train story, no key needed     |
+| Tap a line to translate it with Sarvam Translate | Works with your key                                             |
 
 ## Run it yourself
 
@@ -121,16 +121,16 @@ tests/               One test file for each part of lib/
 
 **How a book becomes a play**, in order. All of these are in [`lib/play/`](lib/play).
 
-| Step | File                                  | What it does                                                                                          |
-| ---- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 0    | `whole-book.ts`                       | Reads the whole book, notes the people and the main story, and chooses scenes for the length you pick |
-| 1    | `drama.ts`                            | Writes a scene again as a play and checks it. When that works, steps 2 to 6 are skipped               |
-| 2    | `people.ts`, `speakers.ts`            | Finds who is in the story and who says each line                                                      |
-| 3    | `memory.ts`, `story-record.ts`        | Remembers what happened, who knows it and what was heard                                              |
-| 4    | `plan-and-turns.ts`                   | Plans the scene, and lets lines join, split and interrupt                                             |
-| 5    | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book                                               |
-| 6    | `direction.ts`, `narrator.ts`         | Decides how each line sounds and what the narrator reads                                              |
-|      | `prepare.ts`                          | Runs the steps, saves after each one and makes the audio                                              |
+| Step | File                                  | What it does                                                                                                                        |
+| ---- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | `whole-book.ts`                       | Finds where the story starts, reads the whole book, notes the people and the main story, and chooses scenes for the length you pick |
+| 1    | `drama.ts`                            | Writes a scene again as a play and checks it. When that works, steps 2 to 6 are skipped                                             |
+| 2    | `people.ts`, `speakers.ts`            | Finds who is in the story and who says each line                                                                                    |
+| 3    | `memory.ts`, `story-record.ts`        | Remembers what happened, who knows it and what was heard                                                                            |
+| 4    | `plan-and-turns.ts`                   | Plans the scene, and lets lines join, split and interrupt                                                                           |
+| 5    | `script-reply.ts`, `script-checks.ts` | Reads the written script and checks it against the book                                                                             |
+| 6    | `direction.ts`, `narrator.ts`         | Decides how each line sounds and what the narrator reads                                                                            |
+|      | `prepare.ts`                          | Runs the steps, saves after each one and makes the audio                                                                            |
 
 ## Privacy
 
