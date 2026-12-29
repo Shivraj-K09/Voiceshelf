@@ -430,7 +430,7 @@ async function readStep(
   book: Narration,
   key: string,
   signal: AbortSignal,
-  onRead?: (done: number, total: number) => void,
+  onRead?: (done: number, total: number, people: string[]) => void,
 ) {
   const { passages, language } = book;
   const parts = bookParts(segments(passages), passages);
@@ -438,7 +438,14 @@ async function readStep(
   const missing = parts.flatMap((_, i) => (reading.parts[i] ? [] : [i]));
   if (missing.length) {
     const count = () => reading.parts.filter(Boolean).length;
-    onRead?.(count(), parts.length);
+    // Whoever is in the most parts comes first.
+    const met = () => {
+      const times = new Map<string, number>();
+      for (const { name } of reading.parts.flatMap((part) => part?.people ?? []))
+        times.set(name, (times.get(name) ?? 0) + 1);
+      return [...times].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+    };
+    onRead?.(count(), parts.length, met());
     let failure: unknown;
     let found = 0;
     const queue = [...missing];
@@ -452,7 +459,7 @@ async function readStep(
             if (!notes) throw new Error("Sarvam could not read a part of this book. Please try again.");
             reading.parts[i] = notes;
             found++;
-            onRead?.(count(), parts.length);
+            onRead?.(count(), parts.length, met());
           } catch (error) {
             signal.throwIfAborted();
             failure = error;
@@ -583,7 +590,7 @@ export async function prepareStep(
   book: Narration,
   key: string,
   signal: AbortSignal,
-  onRead?: (done: number, total: number) => void,
+  onRead?: (done: number, total: number, people: string[]) => void,
 ) {
   signal.throwIfAborted();
   if (book.stage && book.length && !book.read && !book.parts.length) return readStep(book, key, signal, onRead);
@@ -726,7 +733,7 @@ export async function nextStep(
   key: string,
   signal: AbortSignal,
   onSpeaking?: () => void,
-  onRead?: (done: number, total: number) => void,
+  onRead?: (done: number, total: number, people: string[]) => void,
 ) {
   if (!book.parts[book.clips.length]) return prepareStep(book, key, signal, onRead);
   const { language, passages, clips, parts } = book;

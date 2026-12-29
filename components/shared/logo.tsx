@@ -1,28 +1,31 @@
 import Link from "next/link";
 import { cn } from "cn";
 
-/** Every page's top bar uses this, so the logo never moves between pages. Add the grid columns yourself. */
-export const topBar = "mx-auto grid h-20.5 w-full max-w-448 items-center px-5.5 lg:h-31.5 lg:px-8";
+/** Five books on a shelf. Their heights make a V and a sound wave. On dark pages they are all white. */
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 20" className={cn("h-5 w-6 fill-current", className)} aria-hidden>
+      <rect x={0.7} width={3.7} height={16.7} rx={1.2} />
+      <rect x={5.3} y={4.7} width={3.7} height={12} rx={1.2} className="fill-(--logo-a,currentColor)" />
+      <rect x={10} y={8.7} width={3.7} height={8} rx={1.2} className="fill-(--logo-b,currentColor)" />
+      <rect x={14.7} y={4.7} width={3.7} height={12} rx={1.2} className="fill-(--logo-c,currentColor)" />
+      <rect x={19.3} width={3.7} height={16.7} rx={1.2} />
+      <rect y={17.6} width={24} height={2} rx={1} />
+    </svg>
+  );
+}
 
-/** Five books on a shelf. Their heights make a V and a sound wave. */
 export function Logo({ className }: { className?: string }) {
   return (
     <Link
       href="/"
       aria-label="Voiceshelf home"
       className={cn(
-        "flex w-fit items-center gap-[0.3em] text-[1.35rem] leading-none font-extrabold tracking-[-0.03em] lg:text-[1.84rem]",
+        "flex w-fit items-center gap-2.5 font-heading text-[1.05rem] font-semibold tracking-tight",
         className,
       )}
     >
-      <svg viewBox="0 0 36 30" className="h-[1.12em] w-auto" aria-hidden>
-        <rect x={1} width={5.8} height={25} rx={1.4} fill="#1e4d3b" />
-        <rect x={8} y={7} width={5.8} height={18} rx={1.4} fill="#2f56d9" />
-        <rect x={15} y={13} width={5.8} height={12} rx={1.4} fill="#f4502a" />
-        <rect x={22} y={7} width={5.8} height={18} rx={1.4} fill="#ffc84a" />
-        <rect x={29} width={5.8} height={25} rx={1.4} fill="#c9b6f7" />
-        <rect y={26} width={36} height={3.6} rx={1} fill="#1b1b22" />
-      </svg>
+      <LogoMark />
       Voiceshelf
     </Link>
   );

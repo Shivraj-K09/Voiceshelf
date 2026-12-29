@@ -1,8 +1,8 @@
 # Voiceshelf
 
-**Press play on any book.**
+**Every book has a cast. Hear yours.**
 
-Voiceshelf turns a book into a full-cast audiobook. Every character gets their own voice and a little book with a face, and they walk on stage as the story meets them.
+Voiceshelf turns a book into a full-cast audiobook. Every character gets their own voice, and the words light up as they are spoken.
 
 **[Try it](https://tryvoiceshelf.vercel.app)** · **[Watch the demo](https://youtu.be/AdbFnWbrOJo)** (48 seconds)
 
@@ -16,13 +16,13 @@ Voiceshelf plays a book like a small stage play, in a language you like to liste
 
 ## Try it in one minute
 
-1. Open [tryvoiceshelf.vercel.app](https://tryvoiceshelf.vercel.app) and press **Hear a sample**. You don't need a key. For a real play with music, open [The Jungle Book](https://tryvoiceshelf.vercel.app/listen/the-jungle-book).
-2. Change the language while it plays. Try Hindi, Tamil or Bengali.
+1. Open [tryvoiceshelf.vercel.app](https://tryvoiceshelf.vercel.app) and press play. The Jungle Book plays right on the page, and you don't need a key.
+2. Press a language to hear the same line in it. Try Hindi, Tamil or Bengali.
 3. To hear your own book, press **Add your book**, choose a file and paste a [Sarvam API key](https://indus.sarvam.ai).
 
-| Your own book                                                            | The sample in Telugu                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------------------ |
-| ![A story playing, with three characters on a shelf](docs/your-book.jpg) | ![The sample story playing in Telugu](docs/telugu.jpg) |
+| The player                                                              | My books                                        |
+| ----------------------------------------------------------------------- | ----------------------------------------------- |
+| ![The Jungle Book playing, with the words lighting up](docs/player.jpg) | ![Books standing on a shelf](docs/my-books.jpg) |
 
 ## How Sarvam is used
 
@@ -101,23 +101,6 @@ bun run lint
 bun run build
 ```
 
-<details>
-<summary>Record the sample voices again</summary>
-
-The sample's voices are saved in `public/audio`. To record them again, create `.env.local` with your key:
-
-```bash
-SARVAM_API_KEY=your-key
-```
-
-Then choose a language (`en`, `hi`, `te`, `ta`, `kn`, `ml`, `bn`, `mr`, `gu`, `pa` or `od`) and, if you like, a line number:
-
-```bash
-bun scripts/make-sample-voices.ts hi 3
-```
-
-</details>
-
 ## Where things are
 
 ```text
@@ -125,17 +108,15 @@ app/                 Pages, and one API route that talks to Sarvam
 components/
   home/              The landing page
   books/             Add a book, My books, covers
-  player/            The stage, the controls, the voices panel, pause and ask
-  shared/            Characters, logo and page parts used everywhere
+  player/            The player, the voices panel, pause and ask
+  shared/            The night scene, logo and page parts used everywhere
   ui/                shadcn/ui
 lib/
   languages.ts       Every language the app can play, in one list
   books/             Read a file, cut it into passages, save it on the device
   play/              Turn a book into a play (see below)
   voices/            Sarvam speech, choosing a voice, timing the audio
-  demo/              The free sample
 tests/               One test file for each part of lib/
-scripts/             Records the voices of the free sample
 ```
 
 **How a book becomes a play**, in order. All of these are in [`lib/play/`](lib/play).

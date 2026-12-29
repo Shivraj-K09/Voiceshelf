@@ -2,385 +2,329 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckIcon, EllipsisIcon, LoaderCircleIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
-import { Logo, topBar } from "@/components/shared/logo";
+import Link from "next/link";
+import { CheckIcon, LoaderCircleIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { cn } from "cn";
+import { Logo } from "@/components/shared/logo";
 import { storageMessage } from "@/lib/books/storage";
 import { readCovers, removeBook } from "@/lib/books/library";
-import { Jacket, ShelfJacket } from "./book-cover";
-import { Panel, PanelList, PanelMessage, PanelRow } from "@/components/shared/panel";
-import { GroupPhoto, Lead, MainAction, Notice, Screen, TextAction } from "@/components/shared/screen";
-import { Button } from "@/components/ui/button";
+import { EmptyBook, freeBooks, RealBook, type CoverLook } from "./book-cover";
+import { Panel } from "@/components/shared/panel";
+import { Bookmark, Night, useCoverColour } from "@/components/shared/scene";
+import { pageTitle } from "@/components/shared/screen";
+import { Button, buttonVariants } from "@/components/ui/button";
 
-const savedBooks = [
-  {
-    slug: "the-jungle-book",
-    title: "The Jungle Book",
-    place: "Free sample",
-    detail: "Free sample",
-    progress: 0,
-    finished: false,
-    action: "Start listening",
-    href: "/listen/the-jungle-book",
-    cover: (
-      <Jacket
-        label="The Jungle"
-        title="Book"
-        color="#1e4d3b"
-        expression="curious"
-        className="w-full drop-shadow-[0.18rem_0.3rem_0.12rem_#44261425]"
-      />
-    ),
-  },
-  {
-    slug: "the-last-train",
-    title: "The Last Train",
-    place: "Free sample",
-    detail: "Free sample",
-    progress: 0,
-    finished: false,
-    action: "Start listening",
-    href: "/listen/the-last-train",
-    cover: (
-      <Jacket
-        label="The Last"
-        title="Train"
-        color="#763860"
-        expression="smile"
-        className="w-full drop-shadow-[0.18rem_0.3rem_0.12rem_#44261425]"
-      />
-    ),
-  },
+type ShelfBook = CoverLook & {
+  id: string;
+  /** From 0 to 100. */
+  progress: number;
+  page?: number;
+  /** Without it there is only a cover, and nothing to play. */
+  href?: string;
+  free?: boolean;
+};
+
+const freeShelf: ShelfBook[] = Object.entries(freeBooks).map(([slug, look]) => ({
+  ...look,
+  id: slug,
+  progress: 0,
+  href: "/listen/" + slug,
+  free: true,
+}));
+
+// To look at a full shelf while designing. These books have no recordings.
+const manyBooks: ShelfBook[] =
+  "Sherlock Holmes,The Secret Garden,Dracula,Emma,Kim,Treasure Island,Little Women,Oliver Twist,Peter Pan,Gitanjali,Black Beauty,Heidi,Walden,Faust,Hamlet,Ulysses,Candide,Jane Eyre"
+    .split(",")
+    .map((title, i) => ({ id: "many-" + i, title, progress: [62, 100, 0, 23, 41][i % 5], page: i * 7 + 3 }));
+
+const filters = [
+  { name: "All", fits: () => true },
+  { name: "In progress", fits: ({ progress }: ShelfBook) => progress > 0 && progress < 100 },
+  { name: "Finished", fits: ({ progress }: ShelfBook) => progress === 100 },
 ];
-
-type SavedBook = (typeof savedBooks)[number];
-
-// Layout preview only. These extra titles have no recordings.
-const previewBooks = [
-  "Paper Moon",
-  "The Orchard",
-  "River Road",
-  "Quiet Hours",
-  "Red Kite",
-  "Sea Glass",
-  "Blue Hills",
-  "Small Worlds",
-  "Winter Sun",
-  "The Valley",
-  "Wild Honey",
-  "Hidden Lake",
-  "Old Town",
-  "Rain Songs",
-  "The Atlas",
-  "Amber Sky",
-  "Long Way",
-].map((title, i) => {
-  const [label, name] = title.split(" ");
-  const progress = [62, 100, 23, 81, 100, 46, 12][i % 7];
-  const place = "Chapter " + Math.ceil(progress / 10);
-  const color = ["#ad432c", "#396250", "#365b91", "#674883", "#a14451", "#157270", "#61443a"][i % 7];
-  return {
-    ...savedBooks[0],
-    slug: "preview-" + i,
-    title,
-    progress,
-    finished: progress === 100,
-    detail: progress === 100 ? "Finished" : place,
-    place,
-    href: "",
-    cover: (
-      <Jacket
-        label={label}
-        title={name}
-        color={color}
-        expression={progress === 100 ? "wink" : i % 2 ? "curious" : "smile"}
-        className="w-full drop-shadow-sm"
-      />
-    ),
-  };
-});
 
 /** Books kept on this device. */
 export function Library() {
-  return <LibraryScreen key={useRouter().bfcacheId} />;
+  return <Shelf key={useRouter().bfcacheId} />;
 }
 
-function LibraryScreen() {
+function Shelf() {
   const router = useRouter();
-  const address = useSearchParams();
-  const [books, setBooks] = useState<SavedBook[]>(() =>
-    address.has("empty") ? [] : address.get("preview") === "20" ? [...savedBooks, ...previewBooks] : savedBooks,
-  );
-  const [readError, setReadError] = useState("");
-  const [deleteError, setDeleteError] = useState("");
-  const [active, setActive] = useState(savedBooks[0]);
-  const empty = address.has("empty");
-  const preview = address.has("preview");
+  const many = useSearchParams().get("preview") === "20";
+  const [own, setOwn] = useState<ShelfBook[]>(many ? manyBooks : []);
+  const [problem, setProblem] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [picked, setPicked] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState("");
+  const [opening, startOpening] = useTransition();
+
   useEffect(() => {
-    if (empty || preview) return;
+    if (many) return;
     let current = true;
     readCovers()
       .then((covers) => {
         if (!current) return;
-        const local = covers.map(({ id, title, image, saved, progress, page }) => ({
-          ...savedBooks[0],
-          slug: "cover:" + id,
-          title,
-          progress: progress ?? 0,
-          finished: progress === 100,
-          action: progress === 100 ? "Listen again" : progress ? "Continue listening" : "Start listening",
-          place: page ? "Page " + page : saved ? "Saved" : "Cover only",
-          detail: progress === 100 ? "Finished" : page ? "Page " + page : saved ? "Saved" : "Cover only",
-          href: progress === undefined ? "" : "/listen/upload?id=" + encodeURIComponent(id),
-          cover: <ShelfJacket title={title} image={image} className="w-full drop-shadow-sm" />,
-        }));
-        if (local.length) {
-          setBooks([...local, ...savedBooks]);
-          setActive(local[0]);
-        }
+        setOwn(
+          covers.map(({ id, title, image, progress, page }) => ({
+            id,
+            title,
+            image,
+            page,
+            progress: progress ?? 0,
+            href: progress === undefined ? undefined : "/listen/upload?id=" + encodeURIComponent(id),
+          })),
+        );
       })
       .catch((error) => {
-        if (current) setReadError(storageMessage(error, "open My books"));
+        if (current) setProblem(storageMessage(error, "open My books"));
       });
     return () => {
       current = false;
     };
-  }, [empty, preview]);
-  const [filter, setFilter] = useState("All");
-  const [selected, setSelected] = useState<SavedBook>();
-  const [panel, setPanel] = useState<"options" | "remove">();
+  }, [many]);
 
-  const [loading, startTransition] = useTransition();
-  const [opening, setOpening] = useState("");
-  const close = () => setPanel(undefined);
-  const listen = (book: SavedBook) => {
-    close();
-    setOpening(book.slug);
-    startTransition(() => router.push(book.href));
-  };
-
-  if (books.length === 0) {
-    return (
-      <Screen>
-        <Notice
-          art={
-            <GroupPhoto members={["narrator"]} mood="idle" className="w-64 text-[10.8rem] lg:w-64 lg:text-[15.6rem]" />
-          }
-          title="My books"
-          actions={
-            <>
-              <MainAction href="/add">Add your book</MainAction>
-              <TextAction href="/listen/the-last-train">Hear a sample</TextAction>
-            </>
-          }
-        >
-          <Lead>Books you save on this device will appear here.</Lead>
-        </Notice>
-      </Screen>
-    );
-  }
-
-  const filters = ["All", "In progress", "Finished"];
-  const matching = books.filter(
-    (item) => filter === "All" || (item.progress > 0 && item.finished === (filter === "Finished")),
-  );
+  const books = [...own, ...freeShelf];
+  const matching = books.filter(filters.find(({ name }) => name === filter)!.fits);
   const visible = matching.length ? matching : books;
-  const book = visible.includes(active) ? active : visible[0];
-  const busy = loading && opening === book.slug;
-  const Action = busy ? LoaderCircleIcon : book.finished ? RotateCcwIcon : PlayIcon;
+  const book = visible.find(({ id }) => id === picked) ?? visible[0];
+  const colour = useCoverColour(book);
+  const crowded = books.length > 5;
+  // The shelf goes on to the end of the row, also where no book stands.
+  const places = visible.length + (filter === "All" ? 1 : 0);
+  const free = (columns: number) => (columns - (places % columns)) % columns;
+  const [freeOnPhones, freeOnLarge] = [free(3), free(crowded ? 7 : 6)];
+  const finished = book.progress === 100;
+  const Action = opening ? LoaderCircleIcon : finished ? RotateCcwIcon : PlayIcon;
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className={topBar + " grid-cols-[auto_1fr_auto] gap-3 max-sm:px-4 lg:gap-6"}>
-        <Logo className="max-sm:text-[1rem]" />
-        <h1 className="border-l border-foreground/20 pl-3 text-base font-bold sm:text-xl lg:pl-6 lg:text-2xl">
-          My books
-        </h1>
-        <MainAction href="/add" className="h-11 w-auto gap-1 px-3 text-sm lg:h-12 lg:px-5 lg:text-base">
-          <PlusIcon />
-          <span className="hidden sm:inline">Add your book</span>
-          <span className="sm:hidden">Add</span>
-        </MainAction>
-      </header>
-      <main className="mx-auto w-full max-w-316 grow px-4 sm:px-8">
-        {readError && (
-          <p role="alert">
-            {readError}{" "}
-            <Button variant="link" size="text" onClick={() => location.reload()}>
-              Retry
-            </Button>
-          </p>
-        )}
-        <nav aria-label="Filter books" className="mt-3 flex gap-1 border-b sm:gap-6">
-          {filters.map((label) => {
-            const count = books.filter(
-              (item) => label === "All" || (item.progress > 0 && item.finished === (label === "Finished")),
-            ).length;
-            return (
-              <button
-                key={label}
-                aria-pressed={label === (matching.length ? filter : "All")}
-                disabled={!count}
-                className="flex min-h-11 items-center gap-1 border-b-2 border-transparent px-2 text-sm font-semibold text-muted-foreground aria-pressed:border-poppy aria-pressed:text-foreground sm:text-base"
-                onClick={() => setFilter(label)}
-              >
-                {label} <span className="text-xs text-muted-foreground">{count}</span>
-              </button>
-            );
-          })}
-        </nav>
-        <div className="grid grid-cols-3 items-end overflow-x-clip pb-10 sm:grid-cols-4 lg:grid-cols-5">
-          {visible.map((item, index) => (
-            <div key={item.slug} className="group/slot relative flex justify-center pt-14 sm:pt-18">
-              <div
-                aria-hidden
-                className="absolute bottom-0 left-0 hidden h-3 w-[100vw] max-sm:group-[:nth-child(3n+1)]/slot:block sm:max-lg:group-[:nth-child(4n+1)]/slot:block lg:group-[:nth-child(5n+1)]/slot:block border-t-[0.1875rem] border-[#f7ce95] bg-[#cb8851] shadow-[inset_0_-2px_#995c36,0_5px_7px_-3px_#61341244]  sm:h-4"
-              />
-              <button
-                aria-label={item.title + ", " + item.detail}
-                aria-pressed={item === book}
-                onClick={() => setActive(item)}
-                style={{ width: [79, 69, 75, 71, 78][index % 5] + "%" }}
-                className="group relative mb-3 origin-bottom rounded-lg outline-offset-4 transition-transform duration-300 ease-glide hover:-translate-y-1 aria-pressed:scale-105 sm:mb-4"
-              >
-                <span className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-1 text-xs font-semibold whitespace-nowrap text-leaf sm:text-sm">
-                  {item.finished ? (
-                    <>
-                      <CheckIcon className="size-3.5" /> Finished
-                    </>
-                  ) : item.progress ? (
-                    item.progress + "%"
-                  ) : (
-                    "New"
-                  )}
-                </span>
-                <span className="block overflow-hidden">
-                  <span className="block -mb-[9.5%]">{item.cover}</span>
-                </span>
-                {item === book && (
-                  <span
-                    aria-hidden
-                    className="absolute -bottom-5 left-1/2 z-10 h-6 w-4 -translate-x-1/2 animate-pop bg-poppy [clip-path:polygon(0_0,100%_0,100%_100%,50%_72%,0_100%)] sm:-bottom-7 sm:h-8 sm:w-6"
-                  />
-                )}
-              </button>
+    <Night cover={colour} quiet className="max-lg:[--ground:13.125rem]">
+      <div className="flex min-h-dvh flex-col">
+        <header className="flex h-16 items-center justify-between px-5.5 lg:h-19 lg:px-12">
+          <Logo />
+          <Link href="/add" className={buttonVariants({ variant: "dark", size: "small" })}>
+            <PlusIcon /> Add<span className="-ml-0.5 max-sm:hidden">a book</span>
+          </Link>
+        </header>
+        <main className="flex grow flex-col px-5.5 pt-3 lg:px-12 lg:pt-6">
+          <div className="flex justify-between gap-x-6 gap-y-1 max-lg:flex-col lg:items-end">
+            <h1 className={cn("text-[2rem] lg:text-[2.625rem]", pageTitle)}>My books</h1>
+            <div role="group" aria-label="Show" className="-mx-2 flex lg:gap-2">
+              {filters.map(({ name, fits }) => {
+                const count = books.filter(fits).length;
+                const on = name === (matching.length ? filter : "All");
+                return (
+                  <button
+                    key={name}
+                    aria-pressed={on}
+                    disabled={!count}
+                    className={cn(
+                      "flex h-11 items-center gap-1.5 px-2 text-[0.9688rem] font-medium",
+                      on ? "font-semibold" : "text-muted-foreground enabled:hover:text-foreground disabled:opacity-60",
+                    )}
+                    onClick={() => setFilter(name)}
+                  >
+                    {name} <span className="text-[0.875rem] font-normal opacity-60">{count}</span>
+                  </button>
+                );
+              })}
             </div>
-          ))}
-        </div>
-      </main>
-      <aside className="sticky bottom-0 z-20 border-t bg-background px-4 py-3 sm:px-5 sm:py-4 shadow-[0_-8px_30px_#39220d08]">
-        <div
-          key={book.slug}
-          className="mx-auto flex max-w-300 animate-arrive items-center gap-3 sm:gap-12"
-          aria-live="polite"
-        >
-          <div className="min-w-0 grow">
-            <div className="flex items-center gap-3">
-              <h3 className="truncate font-heading text-lg font-bold lg:text-[1.625rem]">{book.title}</h3>
-              <Button
-                variant="soft"
-                size="icon-lg"
-                className="size-9 rounded-full sm:size-10"
-                aria-label={`Options for ${book.title}`}
-                onClick={() => {
-                  setSelected(book);
-                  setPanel("options");
-                }}
-              >
-                <EllipsisIcon className="size-5" />
-              </Button>
-            </div>
-            {!book.href && book.progress === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {book.place === "Saved" ? "Book saved" : "Cover saved"} on this device. No audio yet.
-              </p>
-            ) : (
-              <>
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[0.8125rem] text-muted-foreground sm:text-[clamp(14px,0.975rem,1rem)]">
-                  <span>{book.finished ? "Finished" : book.place}</span>
-                  <span className="font-bold text-leaf">{book.progress}%</span>
-                </div>
-                <div
-                  className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-border"
-                  role="progressbar"
-                  aria-label={book.title + " progress"}
-                  aria-valuenow={book.progress}
-                >
-                  <div
-                    className={book.finished ? "h-full bg-leaf" : "h-full rounded-full bg-poppy"}
-                    style={{ width: book.progress + "%" }}
-                  />
-                </div>
-              </>
-            )}
           </div>
-          {(book.href || book.progress > 0) && (
-            <Button
-              variant="ink"
-              size="pill-sm"
-              className="h-12 text-sm max-sm:px-3 lg:h-12 lg:px-6 lg:text-[clamp(14px,0.975rem,1rem)]"
-              onClick={() => listen(book)}
-              aria-busy={busy}
-              disabled={busy || !book.href}
-            >
-              <Action className={busy ? "motion-safe:animate-spin" : "max-sm:hidden"} />
-              {!book.href ? (
-                "Preview only"
-              ) : busy ? (
-                "Opening…"
-              ) : (
-                <>
-                  <span className="sm:hidden">{book.finished ? "Replay" : book.progress ? "Continue" : "Listen"}</span>
-                  <span className="hidden sm:inline">{book.action}</span>
-                </>
-              )}
-            </Button>
+          {problem && (
+            <p role="alert" className="mt-4">
+              {problem}{" "}
+              <button className="font-semibold underline underline-offset-4" onClick={() => location.reload()}>
+                Try again
+              </button>
+            </p>
           )}
-        </div>
-      </aside>
-
-      {selected && (
-        <Panel open={panel === "options"} title={selected.title} onClose={close}>
-          <PanelList>
-            {selected.href && <PanelRow icon={PlayIcon} label={selected.action} onClick={() => listen(selected)} />}
-            <PanelRow
-              icon={Trash2Icon}
-              label="Remove from device"
-              onClick={() => {
-                setDeleteError("");
-                setPanel("remove");
-              }}
-            />
-          </PanelList>
-        </Panel>
-      )}
-      {selected && (
-        <Panel open={panel === "remove"} title="Remove book?" onClose={close}>
-          <PanelMessage
-            action={`Remove ${selected.title}`}
-            onAction={async () => {
-              try {
-                if (selected.slug.startsWith("cover:")) await removeBook(selected.slug.slice(6));
-              } catch (error) {
-                setDeleteError(storageMessage(error, "remove this book"));
-                return;
-              }
-              setBooks(books.filter((book) => book !== selected));
-              if (active === selected) setActive(books.find((book) => book !== selected) ?? savedBooks[0]);
-              close();
-            }}
-            other="Keep book"
-            onOther={close}
-          >
-            {selected.title}, its saved audio and your place will be removed from this device. Your original file stays
-            untouched.
-            {deleteError && (
-              <span className="block" role="alert">
-                {deleteError}
-              </span>
+          <ul
+            className={cn(
+              "-mx-2 grid grid-cols-3 pb-4 lg:-mx-4",
+              crowded ? "lg:grid-cols-7 lg:pt-4" : "lg:my-auto lg:grid-cols-[repeat(6,1fr)] lg:pt-10",
             )}
-          </PanelMessage>
-        </Panel>
-      )}
-    </div>
+          >
+            {visible.map((item) => {
+              const on = item === book;
+              return (
+                <li key={item.id} className="flex flex-col justify-end pt-6">
+                  <button
+                    type="button"
+                    aria-label={`${item.title}, ${item.progress}%`}
+                    aria-pressed={on}
+                    onClick={() => setPicked(item.id)}
+                    className="group flex justify-center rounded-md px-2.5 pb-0.5 outline-offset-4"
+                  >
+                    <RealBook
+                      {...item}
+                      className={cn(
+                        "origin-bottom transition-transform duration-300 ease-glide",
+                        crowded ? "w-23.5 lg:w-35.5" : "w-23.5 lg:w-46.5",
+                        on ? "scale-[1.12]" : "group-hover:-translate-y-1.5",
+                      )}
+                    />
+                  </button>
+                  <Board />
+                  <p
+                    className={cn(
+                      "relative flex h-10 items-center justify-center gap-1.5 text-[0.9063rem] lg:h-11",
+                      on ? "font-semibold" : "text-muted-foreground",
+                    )}
+                  >
+                    {on && <Bookmark className="-mt-2 h-7 animate-arrive" />}
+                    {item.progress === 100 && <CheckIcon className="size-4" />}
+                    {item.progress === 100
+                      ? "Finished"
+                      : item.progress
+                        ? `${item.progress}%`
+                        : item.free
+                          ? "Free"
+                          : "New"}
+                  </p>
+                </li>
+              );
+            })}
+            {filter === "All" && (
+              <li className="flex flex-col justify-end pt-6">
+                <Link href="/add" className="group flex justify-center rounded-md px-2.5 pb-0.5 outline-offset-4">
+                  <EmptyBook
+                    title="Add a book"
+                    className={cn(
+                      "transition-transform duration-300 ease-glide group-hover:-translate-y-1.5",
+                      crowded ? "w-23.5 lg:w-35.5" : "w-23.5 lg:w-46.5",
+                    )}
+                  />
+                </Link>
+                <Board />
+                <span className="h-10 lg:h-11" />
+              </li>
+            )}
+            {Array.from({ length: Math.max(freeOnPhones, freeOnLarge) }, (_, i) => (
+              <li
+                key={i}
+                className={cn(
+                  "flex-col justify-end",
+                  i < freeOnPhones ? "flex" : "hidden",
+                  i < freeOnLarge ? "lg:flex" : "lg:hidden",
+                )}
+                aria-hidden
+              >
+                <Board />
+                <span className="h-10 lg:h-11" />
+              </li>
+            ))}
+          </ul>
+        </main>
+        <footer className="sticky bottom-0 z-10 bg-(--deep) px-5.5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-0.5rem_1.25rem_var(--deep)] transition-colors duration-700 lg:px-12 lg:pt-3 lg:pb-9">
+          <div className="flex items-center gap-4.5 text-[0.9063rem]">
+            <span className="shrink-0 font-semibold max-lg:hidden">{book.page ? `Page ${book.page}` : "Start"}</span>
+            <div
+              className="relative flex h-8.5 grow items-center"
+              role="progressbar"
+              aria-label={`${book.title}, heard`}
+              aria-valuenow={book.progress}
+            >
+              <span className="h-1.25 w-full overflow-hidden rounded-full bg-white/20">
+                <span
+                  className="block h-full rounded-full bg-glow transition-transform duration-900 ease-in-out will-change-transform"
+                  style={{ transform: `translateX(${book.progress - 100}%)` }}
+                />
+              </span>
+              {/* The graphics card moves both, so they stay smooth while the page changes its colour. */}
+              <span
+                className="absolute inset-0 transition-transform duration-900 ease-in-out will-change-transform"
+                style={{ transform: `translateX(${book.progress}%)` }}
+              >
+                <Bookmark className="absolute top-1 -translate-x-1/2" />
+              </span>
+            </div>
+            <span className="shrink-0 text-muted-foreground max-lg:hidden">{book.progress}%</span>
+          </div>
+          <div className="mt-2 grid items-center gap-3.5 lg:mt-7 lg:grid-cols-[1fr_auto_1fr]" aria-live="polite">
+            <div className="flex min-w-0 items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="truncate text-[1.125rem] font-semibold tracking-tight lg:text-[1.1875rem]">
+                  {book.title}
+                </h2>
+                <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
+                  {book.free ? "Free story" : !book.href ? "Only the cover is saved" : `Page ${book.page ?? 1}`}
+                </p>
+              </div>
+              <span className="font-semibold text-glow lg:hidden">{book.progress}%</span>
+            </div>
+            <div className="flex gap-2 lg:contents">
+              <Button
+                variant="light"
+                size="bar"
+                className="grow"
+                aria-busy={opening}
+                disabled={opening || !book.href}
+                onClick={() => startOpening(() => router.push(book.href!))}
+              >
+                <Action className={cn(opening && "motion-safe:animate-spin")} />
+                {finished ? "Listen again" : book.progress ? "Continue listening" : "Start listening"}
+              </Button>
+              {!book.free && (
+                <Button
+                  variant="dark"
+                  size="bar"
+                  className="max-lg:w-13 max-lg:px-0 lg:justify-self-end"
+                  aria-label={`Remove ${book.title}`}
+                  onClick={() => {
+                    setRemoveError("");
+                    setRemoving(true);
+                  }}
+                >
+                  <Trash2Icon />
+                  <span className="max-lg:hidden">Remove</span>
+                </Button>
+              )}
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      <Panel open={removing} title="Remove this book?" onClose={() => setRemoving(false)}>
+        <div className="space-y-6 px-2.5 pt-1 pb-1">
+          <p className="leading-normal text-muted-foreground">
+            {book.title}, its saved audio and your place will be removed from this device. Your own file stays where it
+            is.
+          </p>
+          {removeError && <p role="alert">{removeError}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="light"
+              size="bar"
+              onClick={async () => {
+                try {
+                  if (!many) await removeBook(book.id);
+                } catch (error) {
+                  setRemoveError(storageMessage(error, "remove this book"));
+                  return;
+                }
+                setOwn(own.filter(({ id }) => id !== book.id));
+                setRemoving(false);
+              }}
+            >
+              <Trash2Icon /> Remove
+            </Button>
+            <Button variant="dark" size="bar" onClick={() => setRemoving(false)}>
+              Keep it
+            </Button>
+          </div>
+        </div>
+      </Panel>
+    </Night>
+  );
+}
+
+/** Each book brings its own piece of the shelf, so a row of any length has one. */
+function Board() {
+  return (
+    <span
+      className="-mr-px h-2.25 bg-linear-to-b from-glow to-[color-mix(in_srgb,var(--glow)_68%,black)] shadow-[0_0.6rem_1.1rem_#00000059] [clip-path:inset(0_0_-2rem)] lg:h-3"
+      aria-hidden
+    />
   );
 }

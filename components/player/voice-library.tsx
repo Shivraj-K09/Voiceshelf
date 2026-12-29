@@ -3,7 +3,7 @@
 import { storageMessage } from "@/lib/books/storage";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, HeadphonesIcon } from "lucide-react";
+import { ChevronLeftIcon, PauseIcon, PlayIcon } from "lucide-react";
 import {
   identity,
   ageTempo,
@@ -15,36 +15,121 @@ import {
 } from "@/lib/voices/casting";
 import { delivery } from "@/lib/play/narrator";
 import { measure, renderVoice, type Narration } from "@/lib/play/prepare";
-import type { cast, CastId } from "@/lib/demo/demo-books";
-import { Panel } from "@/components/shared/panel";
-import { Character } from "@/components/shared/character";
-import { KeyField } from "@/components/shared/screen";
+import { Spine } from "@/components/books/book-cover";
+import { Panel, PanelList, PanelRow } from "@/components/shared/panel";
+import { field, KeyField } from "@/components/shared/screen";
 import { Button } from "@/components/ui/button";
+
+/** A short sample of one voice at a time. */
+function useVoice() {
+  const player = useRef<HTMLAudioElement>(null);
+  const [heard, setHeard] = useState("");
+  const url = useRef("");
+  const stop = () => {
+    player.current?.pause();
+    URL.revokeObjectURL(url.current);
+    setHeard("");
+  };
+  useEffect(() => () => URL.revokeObjectURL(url.current), []);
+  return {
+    heard,
+    stop,
+    play: async (name: string, clip: Blob | string) => {
+      stop();
+      const audio = player.current!;
+      audio.src = typeof clip === "string" ? clip : (url.current = URL.createObjectURL(clip));
+      setHeard(name);
+      await audio.play();
+    },
+    audio: <audio ref={player} onEnded={() => setHeard("")} />,
+  };
+}
+
+export type CastRow = { name: string; detail: string; place: number; clip?: Blob | string };
+
+type CastPanelProps = { open: boolean; people: CastRow[]; onClose: () => void };
+
+/** Everybody met so far, with a line of their own to hear. */
+export function CastPanel({ open, people, onClose }: CastPanelProps) {
+  const voice = useVoice();
+  return (
+    <Panel
+      open={open}
+      shape="side"
+      title="Cast and voices"
+      note="Everyone you’ve met so far"
+      onClose={() => {
+        voice.stop();
+        onClose();
+      }}
+    >
+      {voice.audio}
+      <CastList people={people} voice={voice} />
+    </Panel>
+  );
+}
+
+type CastListProps = { people: CastRow[]; voice: ReturnType<typeof useVoice>; onChoose?: (name: string) => void };
+
+function CastList({ people, voice, onChoose }: CastListProps) {
+  return (
+    <>
+      <PanelList>
+        {people.map(({ name, detail, place, clip }) => {
+          const on = voice.heard === name;
+          return (
+            <PanelRow
+              key={name}
+              art={<Spine place={place} className="h-11.5 w-5 shrink-0 text-[0.7rem]" />}
+              label={name}
+              detail={detail}
+              selected={on}
+              onClick={onChoose && (() => onChoose(name))}
+              end={
+                clip && (
+                  <Button
+                    variant={on ? "light" : "dark"}
+                    size="square"
+                    className="size-11 rounded-xl"
+                    aria-label={on ? `Stop ${name}` : `Hear ${name}`}
+                    onClick={() => (on ? voice.stop() : voice.play(name, clip).catch(voice.stop))}
+                  >
+                    {on ? <PauseIcon /> : <PlayIcon />}
+                  </Button>
+                )
+              }
+            />
+          );
+        })}
+      </PanelList>
+      <p className="mt-auto px-2.5 pt-6 text-[0.9375rem] text-muted-foreground">
+        New characters join the list as you meet them.
+      </p>
+    </>
+  );
+}
 
 type Props = {
   book: Narration;
-  members: typeof cast;
   apiKey: string;
   onKey: (key: string) => void;
   close: () => void;
   commit: (book: Narration) => Promise<void>;
 };
 
-export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Props) {
+export function VoiceLibrary({ book, apiKey, onKey, close, commit }: Props) {
   const [selected, select] = useState<Assignment>();
   const [choice, choose] = useState("");
   const [draft, setDraft] = useState("");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
-  const player = useRef<HTMLAudioElement>(null);
-  const url = useRef("");
+  const voicePlayer = useVoice();
   const job = useRef<AbortController | null>(null);
   const [previews, setPreviews] = useState(() => new Map<string, Blob>());
   useEffect(
     () => () => {
       job.current?.abort();
-      URL.revokeObjectURL(url.current);
     },
     [],
   );
@@ -78,10 +163,7 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
   const remaining = lines.filter((i) => !previews.has(i + ":" + voice)).length;
   const [needsKey, setNeedsKey] = useState(false);
 
-  function stop() {
-    player.current?.pause();
-    URL.revokeObjectURL(url.current);
-  }
+  const { stop } = voicePlayer;
 
   async function run(apply: boolean) {
     if (!voice || !selected || job.current) return;
@@ -116,11 +198,7 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
           if (draft.trim()) onKey(key);
         }
         if (!apply) {
-          url.current = URL.createObjectURL(clip);
-          const audio = player.current!;
-          audio.src = url.current;
-          await audio.play();
-          return;
+          return await voicePlayer.play(selected.speaker, clip);
         }
         if (isPartner) parts[i] = { ...parts[i], partnerClip: clip };
         else clips[i] = clip;
@@ -158,12 +236,24 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
     }
   }
 
+  const people = book.assignments
+    .filter((a) => met.has(a.speaker))
+    .map((a) => {
+      const i = book.parts.findIndex((p, i) => i < book.clips.length && p.say !== "" && p.speaker === a.speaker);
+      return {
+        name: a.speaker,
+        detail: voiceLabel(a.voice),
+        place: Math.max(0, book.names.indexOf(a.speaker)),
+        clip: book.clips[i],
+      };
+    });
+
   return (
     <Panel
       open
-      shape="drawer"
-      title={selected ? selected.speaker : "Cast library"}
-      className="md:w-150"
+      shape="side"
+      title={selected ? selected.speaker : "Cast and voices"}
+      note={selected ? undefined : "Tap a name to change the voice"}
       onClose={() => {
         if (busy !== "Saving…") {
           job.current?.abort();
@@ -172,54 +262,30 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
         }
       }}
     >
-      <audio ref={player} />
+      {voicePlayer.audio}
       {message && (
-        <p role="status" className="mt-5 rounded-xl bg-secondary p-3">
+        <p role="status" className="mb-3 rounded-xl bg-secondary px-3.5 py-3 text-[0.9375rem]">
           {message}
         </p>
       )}
       {!selected ? (
-        <>
-          <p className="mt-4 text-muted-foreground">Choose a voice for anyone you’ve heard so far.</p>
-          <ul className="mt-5 space-y-2">
-            {book.assignments
-              .filter((a) => met.has(a.speaker))
-              .map((a) => {
-                const id = book.names.indexOf(a.speaker);
-                const member = members[id === 0 ? "narrator" : (("person-" + id) as CastId)];
-                return (
-                  <li key={a.speaker}>
-                    <button
-                      className="flex w-full items-center gap-4 rounded-2xl p-3 text-left hover:bg-secondary"
-                      onClick={() => {
-                        select(a);
-                        choose(a.voice);
-                        setMessage("");
-                      }}
-                    >
-                      <span
-                        className="grid size-16 shrink-0 place-items-center rounded-2xl"
-                        style={{ background: member.tint }}
-                      >
-                        <Character kind={member.kind} color={member.color} className="h-14" />
-                      </span>
-                      <span className="min-w-0 grow">
-                        <strong className="block break-words text-lg">{a.speaker}</strong>
-                        <span className="text-sm text-muted-foreground">{voiceLabel(a.voice)}</span>
-                      </span>
-                      <ChevronRightIcon className="shrink-0" />
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
-        </>
+        <CastList
+          people={people}
+          voice={voicePlayer}
+          onChoose={(name) => {
+            const person = book.assignments.find((a) => a.speaker === name)!;
+            stop();
+            select(person);
+            choose(person.voice);
+            setMessage("");
+          }}
+        />
       ) : (
-        <div className="mt-5 space-y-5">
+        <div className="space-y-5 px-2.5">
           <Button
             variant="quiet"
             size="text"
-            className="px-0"
+            className="-ml-2 text-muted-foreground"
             disabled={!!busy}
             onClick={() => {
               stop();
@@ -229,13 +295,13 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
           >
             <ChevronLeftIcon /> All voices
           </Button>
-          <blockquote className="rounded-2xl bg-secondary p-5 font-story text-xl">
-            {book.parts[first].say ?? book.parts[first].text}
+          <blockquote className="font-story text-xl leading-normal">
+            {book.parts[first]?.say ?? book.parts[first]?.text}
           </blockquote>
-          <label className="block font-bold">
+          <label className="block text-[0.9375rem] font-semibold">
             Voice
             <select
-              className="mt-2 block w-full rounded-xl border border-border bg-background p-3 font-normal"
+              className={field + " mt-2 font-normal"}
               value={choice}
               disabled={!!busy}
               onChange={(event) => {
@@ -245,7 +311,7 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
               }}
             >
               {options.map((v) => (
-                <option value={v} key={v}>
+                <option value={v} key={v} className="bg-ink">
                   {voiceLabel(v)}
                   {v === selected.voice ? " (current)" : ""}
                 </option>
@@ -253,30 +319,22 @@ export function VoiceLibrary({ book, members, apiKey, onKey, close, commit }: Pr
             </select>
           </label>
           {changing && (!apiKey || needsKey) && (
-            <div>
-              <label htmlFor="sarvam-key" className="mb-2 block font-bold">
-                Sarvam API key
-              </label>
-              <KeyField value={draft} onChange={setDraft} visible={visible} onToggle={() => setVisible(!visible)} />
-            </div>
+            <KeyField value={draft} onChange={setDraft} visible={visible} onToggle={() => setVisible(!visible)} />
           )}
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[0.9375rem] leading-normal text-muted-foreground">
             {changing
-              ? "Previewing a new voice uses Sarvam credits for one line. Saving replaces this speaker’s " +
-                lines.length +
-                (lines.length === 1 ? " saved passage" : " saved passages") +
-                " and uses the new voice going forward. Previews are reused."
-              : "Preview the current recording for free. Voices already in use are reserved."}
+              ? "Hearing a new voice uses Sarvam credits for one line. Saving changes " +
+                (lines.length === 1 ? "1 line" : lines.length + " lines") +
+                " already made, and every line to come."
+              : "Hearing the current voice is free. Voices of other characters are not in the list."}
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Button size="pill-sm" variant="soft" disabled={!!busy || (changing && !key)} onClick={() => run(false)}>
-              <HeadphonesIcon /> Preview
+          <div className="flex flex-wrap gap-2">
+            <Button variant="dark" size="bar" disabled={!!busy || (changing && !key)} onClick={() => run(false)}>
+              <PlayIcon /> Hear it
             </Button>
             {changing && (
-              <Button size="pill-sm" disabled={!!busy || !key} onClick={() => run(true)}>
-                {remaining
-                  ? "Generate " + remaining + (remaining === 1 ? " line" : " lines") + " & save"
-                  : "Save voice"}
+              <Button variant="light" size="bar" disabled={!!busy || !key} onClick={() => run(true)}>
+                {remaining ? `Change ${remaining} ${remaining === 1 ? "line" : "lines"}` : "Save voice"}
               </Button>
             )}
           </div>

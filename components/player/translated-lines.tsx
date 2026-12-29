@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronDownIcon, LanguagesIcon, LoaderCircleIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CheckIcon, ChevronDownIcon, LanguagesIcon, LoaderCircleIcon } from "lucide-react";
 import { Panel, PanelList, PanelRow } from "@/components/shared/panel";
 import { KeyField } from "@/components/shared/screen";
 import { Button } from "@/components/ui/button";
-import type { cast, Line } from "@/lib/demo/demo-books";
 import { languages, type Language } from "@/lib/languages";
 import { translateLine } from "@/lib/play/ask";
-import { SpokenLines } from "./stage";
 
 /** The language people chose last, so they choose only once. */
 const saved = "voiceshelf.translate";
@@ -25,27 +23,26 @@ type Meaning = {
   at: string;
   step: "working" | "ready" | "failed";
   target: Language;
-  /** One for every line on the screen, or the problem. */
-  texts: string[];
+  /** The translation, or the problem. */
+  text: string;
 };
 
 type TranslatedLinesProps = {
-  lines: Line[];
+  text: string;
   /** What the story is told in. */
   language: Language;
-  members?: typeof cast;
   /** Who speaks, because many languages say things differently for a man and a woman. */
   gender?: "male" | "female";
-  /** The free story already has every translation, so nobody needs a key for it. */
-  ready?: (line: Line, target: Language) => string;
   apiKey: string;
   onKey: (key: string) => void;
   onPause: () => void;
+  /** The words themselves. A tap on them does the same as the button. */
+  children: ReactNode;
 };
 
 /** The words being spoken. Tap them to read them in another language. */
 export function TranslatedLines(props: TranslatedLinesProps) {
-  const { lines, language, members, gender, ready, apiKey, onKey, onPause } = props;
+  const { text, language, gender, apiKey, onKey, onPause, children } = props;
   const [meaning, setMeaning] = useState<Meaning>();
   const [panel, setPanel] = useState<"language" | "key">("language");
   const [open, setOpen] = useState(false);
@@ -54,8 +51,7 @@ export function TranslatedLines(props: TranslatedLinesProps) {
   const [visible, setVisible] = useState(false);
   const work = useRef<AbortController>(undefined);
 
-  const words = [...new Set(lines.map((line) => line.spoken ?? line.text))];
-  const at = language + words.join("\n");
+  const at = language + text;
   const shown = meaning?.at === at ? meaning : undefined;
   // The story went on or was closed, so nobody needs this answer.
   useEffect(() => () => work.current?.abort(), [at]);
@@ -67,22 +63,16 @@ export function TranslatedLines(props: TranslatedLinesProps) {
 
   async function translate(target: Language, key = apiKey) {
     setChosen(target);
-    if (ready) {
-      setOpen(false);
-      return setMeaning({ at, target, step: "ready", texts: lines.map((line) => ready(line, target)) });
-    }
     if (!key) return show("key");
     setOpen(false);
     work.current?.abort();
     const { signal } = (work.current = new AbortController());
-    setMeaning({ at, target, step: "working", texts: [] });
+    setMeaning({ at, target, step: "working", text: "" });
     try {
-      const texts = await Promise.all(
-        words.map((line) => translateLine({ key, language: target, line, from: language, gender }, signal)),
-      );
-      if (!signal.aborted) setMeaning({ at, target, step: "ready", texts });
+      const translated = await translateLine({ key, language: target, line: text, from: language, gender }, signal);
+      if (!signal.aborted) setMeaning({ at, target, step: "ready", text: translated });
     } catch (error) {
-      if (!signal.aborted) setMeaning({ at, target, step: "failed", texts: [(error as Error).message] });
+      if (!signal.aborted) setMeaning({ at, target, step: "failed", text: (error as Error).message });
     }
   }
 
@@ -98,61 +88,53 @@ export function TranslatedLines(props: TranslatedLinesProps) {
   }
 
   const target = shown && languages.find(({ code }) => code === shown.target)!;
+  const quiet = "flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-muted-foreground";
   return (
-    <div className="flex w-full flex-col items-center">
-      <SpokenLines lines={lines} language={language} members={members} onTap={tap} />
-      <div className="mt-4 flex w-full max-w-263.5 flex-col items-center text-center lg:mt-6" aria-live="polite">
-        {shown?.step === "ready" && target && (
-          <div className="mb-2 animate-arrive space-y-2 rounded-3xl bg-secondary px-5 py-4 lg:px-8 lg:py-5">
-            {shown.texts.map((text, i) => (
-              <p
-                key={i}
-                lang={target.code}
-                className="font-story text-[1.1875rem] leading-[1.4] text-balance lg:text-[1.6875rem]"
-              >
-                {text}
-              </p>
-            ))}
-          </div>
-        )}
-        {shown?.step === "failed" && <p role="alert">{shown.texts[0]}</p>}
+    <>
+      {/* A shortcut for the button under the words, which also works with a keyboard. */}
+      <div className="cursor-pointer" onClick={tap}>
+        {children}
+      </div>
+      <div className="mt-1.5" aria-live="polite">
+        {shown?.step === "failed" && <p role="alert">{shown.text}</p>}
         {shown?.step === "working" ? (
-          <p className="flex min-h-11 items-center gap-2 text-muted-foreground">
+          <p className={quiet}>
             <LoaderCircleIcon className="size-4.5 motion-safe:animate-spin" /> Translating…
           </p>
         ) : shown?.step === "ready" && target ? (
-          <Button
-            variant="ghost"
-            size="text"
-            className="min-h-11 gap-1.5 text-leaf"
-            aria-label={`Translated to ${target.english}. Change language`}
-            onClick={() => show("language")}
-          >
-            <span lang={target.code}>{target.name}</span>
-            <ChevronDownIcon className="size-4" />
-          </Button>
+          <div className="flex animate-arrive flex-wrap items-center gap-x-3 pt-1 text-[1.0625rem] leading-normal">
+            <p lang={target.code} className="text-white/80">
+              {shown.text}
+            </p>
+            <button
+              type="button"
+              className="flex h-11 items-center"
+              aria-label={`Translated to ${target.english}. Change language`}
+              onClick={() => show("language")}
+            >
+              <span className="flex h-7 items-center gap-1 rounded-full bg-white/12 px-2.5 text-[0.8125rem] font-semibold">
+                <span lang={target.code}>{target.name}</span>
+                <ChevronDownIcon className="size-3.5" />
+              </span>
+            </button>
+          </div>
         ) : (
-          <Button variant="ghost" size="text" className="min-h-11 gap-1.5 text-leaf" onClick={tap}>
+          <button type="button" className={quiet + " hover:text-foreground"} onClick={tap}>
             <LanguagesIcon className="size-4.5" />
-            {shown ? "Try again" : "Tap to translate"}
-          </Button>
+            {shown ? "Try again" : "Translate this line"}
+          </button>
         )}
       </div>
 
       <Panel
         open={open}
         title={panel === "key" ? "Add your Sarvam key" : "Translate to"}
+        note="A line costs about 20 paise of your Sarvam credits. Reading it again is free."
         onClose={() => setOpen(false)}
-        className="md:w-180"
       >
-        <p className="mt-4 px-1.75 text-muted-foreground lg:text-lg">
-          {ready
-            ? "Every language is free for this story."
-            : "A line costs about 20 paise of your Sarvam credits. Reading it again is free."}
-        </p>
         {panel === "key" ? (
           <form
-            className="mt-6 flex flex-col items-center gap-6 pb-4"
+            className="flex flex-col gap-4 px-2 pt-3"
             onSubmit={(event) => {
               event.preventDefault();
               const key = draft.trim();
@@ -169,34 +151,47 @@ export function TranslatedLines(props: TranslatedLinesProps) {
               visible={visible}
               onToggle={() => setVisible(!visible)}
             />
-            <Button type="submit" size="pill" className="w-full max-w-80" disabled={!draft.trim()}>
+            <Button type="submit" variant="light" size="bar" disabled={!draft.trim()}>
               Translate
             </Button>
           </form>
         ) : (
-          <PanelList className="sm:grid sm:grid-cols-2">
-            {languages
-              .filter(({ code }) => code !== language)
-              .map(({ code, name, english }) => (
-                <PanelRow
-                  key={code}
-                  label={name}
-                  detail={code === "en" ? undefined : english}
-                  lang={code}
-                  selected={code === shown?.target}
-                  onClick={() => {
-                    try {
-                      localStorage.setItem(saved, code);
-                    } catch {
-                      // Private windows may not save. Then they choose again next time.
-                    }
-                    void translate(code);
-                  }}
-                />
-              ))}
-          </PanelList>
+          <LanguageList
+            value={shown?.target}
+            without={language}
+            onChoose={(code) => {
+              try {
+                localStorage.setItem(saved, code);
+              } catch {
+                // Private windows may not save. Then they choose again next time.
+              }
+              void translate(code);
+            }}
+          />
         )}
       </Panel>
-    </div>
+    </>
+  );
+}
+
+type LanguageListProps = { value?: Language; without?: Language; onChoose: (language: Language) => void };
+
+export function LanguageList({ value, without, onChoose }: LanguageListProps) {
+  return (
+    <PanelList className="grid grid-cols-2">
+      {languages
+        .filter(({ code }) => code !== without)
+        .map(({ code, name, english }) => (
+          <PanelRow
+            key={code}
+            label={name}
+            detail={code === "en" ? "Original" : english}
+            lang={code}
+            selected={code === value}
+            end={code === value ? <CheckIcon className="size-4.5" /> : null}
+            onClick={() => onChoose(code)}
+          />
+        ))}
+    </PanelList>
   );
 }

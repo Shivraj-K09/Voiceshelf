@@ -18,11 +18,9 @@ const variants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
-        ink: "bg-foreground text-background hover:bg-foreground/85",
-        sun: "bg-sun text-foreground hover:bg-[color-mix(in_oklch,var(--color-sun),var(--foreground)_7%)]",
-        soft: "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_6%)]",
-        mint: "bg-accent text-accent-foreground hover:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_6%)]",
-        quiet: "text-leaf underline-offset-4 hover:underline",
+        dark: "border-[#0c0d12] bg-linear-to-b from-[#2c303b] to-[#16181f] text-white shadow-[0_1px_3px_#16181f26] hover:from-[#383d4a] hover:to-[#20232c] in-[.night]:border-white/15",
+        light: "border-[#e6e7eb] bg-white text-[#16181f] shadow-[0_1px_3px_#16181f1f] hover:bg-[#f0f1f4] in-[.night]:border-white",
+        quiet: "text-current hover:text-foreground",
       },
       size: {
         default:
@@ -36,10 +34,10 @@ const variants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
-        pill: "h-14 gap-3 duration-200 active:scale-[0.97] rounded-full px-8 text-lg font-bold lg:h-16.5 lg:px-10 lg:text-[1.3125rem]",
-        "pill-sm":
-          "h-11.5 gap-2.5 duration-200 active:scale-[0.97] rounded-full px-5 text-base font-bold lg:h-13.5 lg:px-8 lg:text-[1.1875rem] [&_svg:not([class*='size-'])]:size-5",
-        text: "h-11 gap-2 rounded-md px-3 text-base font-bold lg:text-[1.1875rem]",
+        bar: "h-13 gap-2.5 rounded-[0.875rem] px-5 text-[0.9688rem] active:scale-[0.98] [&_svg:not([class*='size-'])]:size-4.75",
+        square: "size-13 rounded-[0.875rem] active:scale-[0.98] [&_svg:not([class*='size-'])]:size-4.75",
+        small: "h-11 gap-2 rounded-[0.6875rem] px-4 text-[0.9375rem] active:scale-[0.98] [&_svg:not([class*='size-'])]:size-4.5",
+        text: "h-11 gap-2 rounded-md px-2 text-[0.9375rem] font-medium [&_svg:not([class*='size-'])]:size-4.5",
       },
     },
     defaultVariants: {
