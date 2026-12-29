@@ -163,13 +163,12 @@ function fit(person: Profile, { voice, gender, pitch, lively, seconds }: Actor, 
 }
 
 /**
- * Bulbul v3 has only grown-up voices. These come from Bulbul v4 Flash, and sound closest to an old person or a small
- * child without any change to the sound. Each plays one part in a book. After that the measured voices take over.
+ * Bulbul v3 has only grown-up voices. These come from Bulbul v4 Flash, and sound closest to an old person
+ * without any change to the sound. Each plays one part in a book. After that the measured voices take over.
  */
 const special: { voice: Voice; gender?: "male" | "female"; from: number; until: number }[] = [
   { voice: "mani_hi_conversational", gender: "male", from: 60, until: 130 },
   { voice: "aparna_en_companion", gender: "female", from: 60, until: 130 },
-  { voice: "nupur_en_kids", from: 0, until: 11 },
 ];
 
 /**
@@ -177,9 +176,11 @@ const special: { voice: Voice; gender?: "male" | "female"; from: number; until: 
  * a Hindi voice speaking English sounded very wrong. The number is the height in Hz, measured from whole speeches where we
  * have them, and from one short line for the others. It
  * keeps people apart, because nobody can follow two men who sound the same. Men above 200 Hz are left out: one jumped up
- * and down so much that the listener could not hear the words. A language without enough of them uses the measured voices above.
+ * and down so much that the listener could not hear the words. Voices made for children's videos are left out too. In a
+ * book they reach 400 Hz, and a child who speaks for ten minutes hurts the ear. A light grown-up voice plays the child,
+ * as in most audiobooks. A language without enough of them uses the measured voices above.
  */
-type Style = { voice: Voice; gender: "male" | "female"; pitch: number; kinds: Kind[]; age?: "child" | "older" };
+type Style = { voice: Voice; gender: "male" | "female"; pitch: number; kinds: Kind[]; age?: "older" };
 const style = (voice: Voice, gender: Style["gender"], pitch: number, kinds: string, age?: Style["age"]): Style => ({
   voice,
   gender,
@@ -204,7 +205,6 @@ const styles: Record<Language, Style[]> = {
     style("simran_en_narration", "female", 162, "clever ordinary"),
     style("ishita_en_social", "female", 273, "funny"),
     style("sanchita_en_companion", "female", 197, "scared loving"),
-    style("nupur_en_kids", "female", 316, "", "child"),
   ],
   hi: [
     style("mukul_hi_suspense", "male", 117, "dangerous"),
@@ -222,7 +222,6 @@ const styles: Record<Language, Style[]> = {
     style("simran_hi_latenight", "female", 195, "dangerous"),
     style("shreya_hi_conversational", "female", 242, "funny clever brave"),
     style("shalini_hi_companion", "female", 205, "scared loving"),
-    style("chhavi_hi_kids", "female", 261, "", "child"),
   ],
   te: [
     style("tarun_te_narration", "male", 188, "ordinary brave loving"),
@@ -288,6 +287,9 @@ const styles: Record<Language, Style[]> = {
 };
 const heights = new Map([...actors, ...Object.values(styles).flat()].map((a) => [a.voice, a.pitch]));
 
+/** Above this height a voice is hard to listen to for long. */
+const shrill = 300;
+
 /** Style voices for somebody in a play, best first. Whoever sounds like a person we already have moves down. */
 export function styleVoices(language: Language, person: Profile, cast: Assignment[]): Voice[] {
   const used = new Set(cast.map((a) => identity(a.voice)));
@@ -305,7 +307,8 @@ export function styleVoices(language: Language, person: Profile, cast: Assignmen
     const near = Math.min(12, ...taken.map((height) => Math.abs(12 * Math.log2(height / s.pitch))));
     return (
       (place < 0 ? 30 : place * 6) +
-      (age === "child" ? (s.age === "child" ? -60 : 0) : 0) +
+      // A child is a light voice: a woman's, also for a small boy, but never a shrill one.
+      (age === "child" ? Math.abs(12 * Math.log2(s.pitch / 240)) * 5 : 0) +
       (age === "older" ? (s.age === "older" ? -8 : 4) : s.age === "older" ? 5 : 0) +
       Math.max(0, 3 - near) * 5 +
       Math.min(8, wrong) * 5
@@ -316,7 +319,7 @@ export function styleVoices(language: Language, person: Profile, cast: Assignmen
     .filter(
       (s) => !person.voiceHint || person.voiceHint === "unknown" || person.voiceHint === s.gender || age === "child",
     )
-    .filter((s) => (s.age === "child") === (age === "child"))
+    .filter((s) => s.pitch < shrill)
     .map((s) => ({ voice: s.voice, score: score(s) }))
     .sort((a, b) => a.score - b.score)
     .map((s) => s.voice);

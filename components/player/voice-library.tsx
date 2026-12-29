@@ -17,7 +17,7 @@ import { delivery } from "@/lib/play/narrator";
 import { measure, renderVoice, type Narration } from "@/lib/play/prepare";
 import { Spine } from "@/components/books/book-cover";
 import { Panel, PanelList, PanelRow } from "@/components/shared/panel";
-import { field, KeyField } from "@/components/shared/screen";
+import { Choice, KeyField } from "@/components/shared/screen";
 import { Button } from "@/components/ui/button";
 
 /** A short sample of one voice at a time. */
@@ -298,26 +298,20 @@ export function VoiceLibrary({ book, apiKey, onKey, close, commit }: Props) {
           <blockquote className="font-story text-xl leading-normal">
             {book.parts[first]?.say ?? book.parts[first]?.text}
           </blockquote>
-          <label className="block text-[0.9375rem] font-semibold">
-            Voice
-            <select
-              className={field + " mt-2 font-normal"}
-              value={choice}
-              disabled={!!busy}
-              onChange={(event) => {
-                stop();
-                choose(event.target.value);
-                setMessage("");
-              }}
-            >
-              {options.map((v) => (
-                <option value={v} key={v} className="bg-ink">
-                  {voiceLabel(v)}
-                  {v === selected.voice ? " (current)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Choice
+            label="Voice"
+            value={choice}
+            disabled={!!busy}
+            onChange={(value) => {
+              stop();
+              choose(value);
+              setMessage("");
+            }}
+            options={options.map((v) => ({
+              value: v,
+              label: voiceLabel(v) + (v === selected.voice ? " (current)" : ""),
+            }))}
+          />
           {changing && (!apiKey || needsKey) && (
             <KeyField value={draft} onChange={setDraft} visible={visible} onToggle={() => setVisible(!visible)} />
           )}

@@ -59,6 +59,13 @@ export function lookup(people: Person[], label: string) {
   if (matches.length === 1) return matches[0];
 }
 
+/** Is somebody named here? "King" is not in "looking", and a gardener called Two is not in "two feet". */
+export const namedIn = (text: string, name: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{M}\\p{N}])`,
+    "u",
+  ).test(text);
+
 type Met = { lines: string[]; dialogue: number[]; context: string[]; ahead: string[] };
 
 /**

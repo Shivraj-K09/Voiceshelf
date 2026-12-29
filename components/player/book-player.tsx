@@ -259,6 +259,8 @@ function Performance({ record, initial, sample, embedded }: PerformanceProps) {
     read,
     reading,
     bookId,
+    trimmed,
+    title,
     trial,
   } = book;
   // The first minutes are ready, and the listener has not said yes to more.
@@ -292,6 +294,8 @@ function Performance({ record, initial, sample, embedded }: PerformanceProps) {
       reading,
       bookId,
       trial,
+      trimmed,
+      title,
       registry,
       memory,
       assignments: [...assignments],
@@ -341,6 +345,8 @@ function Performance({ record, initial, sample, embedded }: PerformanceProps) {
     read,
     reading,
     bookId,
+    trimmed,
+    title,
     trial,
     key,
   ]);

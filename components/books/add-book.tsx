@@ -8,7 +8,6 @@ import {
   ArrowUpRightIcon,
   BookUpIcon,
   CameraIcon,
-  ChevronDownIcon,
   FileTextIcon,
   KeyRoundIcon,
   PlayIcon,
@@ -17,13 +16,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "cn";
-import { buildStory, extractStory, PicturesOnly } from "@/lib/books/read-book";
+import { buildStory, extractStory, PicturesOnly, type Passage } from "@/lib/books/read-book";
 import { firstPages, inOrder, joinPages, openScan, pagePrice, readScan, unread, type Scan } from "@/lib/books/scan";
 import { nextStep, sessionKeys, type Narration } from "@/lib/play/prepare";
 import { extractCover, saveBook, savedEditions, bookId, type SavedEdition } from "@/lib/books/library";
-import { CastShelf, EmptyBook, OpeningBook, RealBook } from "./book-cover";
+import { CastShelf, EmptyBook, RealBook } from "./book-cover";
 import { Bookmark, clothFor, Levels, Night, useCoverColour } from "@/components/shared/scene";
-import { field, KeyField, pageTitle, TopBar } from "@/components/shared/screen";
+import { Choice, field, KeyField, pageTitle, TopBar } from "@/components/shared/screen";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { languages, type Language } from "@/lib/languages";
@@ -123,6 +122,7 @@ function AddBookSteps() {
       setReading(false);
       return startScan(openScan([chosen], parsed.total, parsed.known));
     }
+    if (parsed.title) setTitle(parsed.title);
     await accept(parsed, chosen, current);
   };
 
@@ -221,11 +221,18 @@ function AddBookSteps() {
             language,
             stage,
             length,
+            trimmed: false,
+            // Photos were just given a name by hand.
+            title: story.title ?? (source.name === "Pages.txt" ? title : undefined),
             bookId: bookId(story),
             trial: trial(story.passages, length).needed,
           };
         }
-        const record = { id: coverId, title, image: artwork, added: Date.now(), file: source };
+        // The first pages often know the title better than the name of the file.
+        const record = (from: Narration) => {
+          if (from.title) setTitle(from.title);
+          return { id: coverId, title: from.title ?? title, image: artwork, added: Date.now(), file: source };
+        };
         if (!narration.clips.length) {
           phase = 1;
           let unsaved = pending?.narration === narration && pending.unsaved;
@@ -249,7 +256,7 @@ function AddBookSteps() {
             signal.throwIfAborted();
             phase = 2;
             setPending({ id: coverId, narration, checkpoint, unsaved: true });
-            await saveBook({ ...record, narration }, checkpoint);
+            await saveBook({ ...record(narration), narration }, checkpoint);
             checkpoint = narration;
             narration = structuredClone(checkpoint);
             setPending({ id: coverId, narration, checkpoint });
@@ -258,7 +265,7 @@ function AddBookSteps() {
           setPending({ id: coverId, narration, checkpoint });
         }
         phase = 2;
-        await saveBook({ ...record, narration }, checkpoint);
+        await saveBook({ ...record(narration), narration }, checkpoint);
         signal.throwIfAborted();
         setPending(null);
         sessionKeys.set(coverId, key.trim());
@@ -334,13 +341,15 @@ function AddBookSteps() {
     </div>
   );
   const languageField = (label: string) => (
-    <Choice label={label} value={language} onChange={(value) => setLanguage(value as Language)}>
-      {languages.map(({ code, name, english }) => (
-        <option key={code} value={code} className="bg-ink">
-          {code === "en" ? name : `${name} (${english})`}
-        </option>
-      ))}
-    </Choice>
+    <Choice
+      label={label}
+      value={language}
+      onChange={(value) => setLanguage(value as Language)}
+      options={languages.map(({ code, name, english }) => ({
+        value: code,
+        label: code === "en" ? name : `${name} (${english})`,
+      }))}
+    />
   );
   const cancel = (back: Step) => (
     <Button
@@ -451,13 +460,15 @@ function AddBookSteps() {
             <div className="grid gap-3.5 sm:grid-cols-2">
               {languageField("The book is written in")}
               {scan.total > firstPages * 1.5 && (
-                <Choice label="How much to read" value={String(upTo)} onChange={(value) => setUpTo(Number(value))}>
-                  {[firstPages, scan.total].map((pages) => (
-                    <option key={pages} value={pages} className="bg-ink">
-                      {pages === scan.total ? `All ${pages} pages` : `The first ${pages} pages`}, ₹{cost(pages)}
-                    </option>
-                  ))}
-                </Choice>
+                <Choice
+                  label="How much to read"
+                  value={String(upTo)}
+                  onChange={(value) => setUpTo(Number(value))}
+                  options={[firstPages, scan.total].map((pages) => ({
+                    value: String(pages),
+                    label: `${pages === scan.total ? `All ${pages} pages` : `The first ${pages} pages`}, ₹${cost(pages)}`,
+                  }))}
+                />
               )}
             </div>
             {keyField}
@@ -474,7 +485,7 @@ function AddBookSteps() {
         <Step
           at={1.3 + (0.4 * scanned[0]) / Math.max(1, scanned[1])}
           colour={colour}
-          art={<OpeningBook title={title} colour={colour} className="text-[0.56rem] max-lg:mx-auto lg:text-base" />}
+          art={<OpeningBook title={title} colour={colour} passages={story?.passages} />}
           title="Reading your pages"
           lead={
             <span role="status" className="flex items-center gap-2.5 text-glow">
@@ -549,15 +560,19 @@ function AddBookSteps() {
             <div className="grid gap-3.5 sm:grid-cols-2">
               {languageField("Listen in")}
               {offers.length > 0 && (
-                <Choice label="How long" value={length} onChange={(value) => setLength(value as Length)}>
-                  {offers.map((offer) => (
-                    <option key={offer.length} value={offer.length} className="bg-ink">
-                      {plans[offer.length]}
-                      {offer.length === "half" || offer.length === "hour" ? "" : `, ${longTime(offer.minutes)}`}, ₹
-                      {offer.rupees.toLocaleString("en-IN")}
-                    </option>
-                  ))}
-                </Choice>
+                <Choice
+                  label="How long"
+                  value={length}
+                  onChange={(value) => setLength(value as Length)}
+                  options={offers.map((offer) => {
+                    const time =
+                      offer.length === "half" || offer.length === "hour" ? "" : `, ${longTime(offer.minutes)}`;
+                    return {
+                      value: offer.length,
+                      label: `${plans[offer.length]}${time}, ₹${offer.rupees.toLocaleString("en-IN")}`,
+                    };
+                  })}
+                />
               )}
             </div>
             {reading ? (
@@ -611,7 +626,7 @@ function AddBookSteps() {
         <Step
           at={2 + ready}
           colour={colour}
-          art={<OpeningBook title={title} colour={colour} className="text-[0.56rem] max-lg:mx-auto lg:text-base" />}
+          art={<OpeningBook title={title} colour={colour} passages={story?.passages} />}
           title="Opening your book"
           lead="Finding everyone in the story and giving each one a voice."
         >
@@ -642,32 +657,134 @@ function AddBookSteps() {
   }
 }
 
-/** One field with a list of choices. The browser's own list works best on phones. */
-function Choice({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
+/** What the pages of the opening book say: a few hundred letters each, from well inside the book. */
+function pagesOf(passages: Passage[] = []) {
+  const pages: Passage[][] = [];
+  let page: Passage[] = [];
+  let letters = 0;
+  // The first lines are often a licence, so start a little later.
+  for (const passage of passages.slice(Math.floor(passages.length * 0.12), 2000)) {
+    if (letters + passage.source.length > 430 && page.length) {
+      pages.push(page);
+      page = [];
+      letters = 0;
+      if (pages.length === 40) break;
+    }
+    page.push(passage);
+    letters += passage.source.length;
+  }
+  return page.length ? [...pages, page] : pages;
+}
+
+const markers = ["#ffd46e", "#c3ccff", "#a6e6d0", "#ffb9a8"];
+
+/** One printed page. What people say lights up, line by line, as if somebody reads along with a marker. */
+function PrintedPage({ lines, side, lit }: { lines?: Passage[]; side: "left" | "right"; lit?: boolean }) {
+  const quotes = lines?.map((line, i) => lines.slice(0, i).filter((l) => l.dialogue).length) ?? [];
   return (
-    <label className="block min-w-0 text-[0.9375rem] font-semibold">
-      {label}
-      <span className="relative mt-2.25 block font-normal">
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className={cn(field, "appearance-none truncate pr-11")}
+    <div
+      className={cn(
+        "absolute inset-0 overflow-hidden px-[1.9em] pt-[2.1em] text-[#2b3040]",
+        side === "left"
+          ? "rounded-l-[0.25em] bg-[linear-gradient(90deg,#f3ebdc,#fcf8f0_55%,#f1e8d8_88%,#c9ba9f)]"
+          : "rounded-r-[0.25em] bg-[linear-gradient(90deg,#bfb094,#ede3d2_10%,#fcf8f0_40%,#f6efe2)]",
+      )}
+    >
+      {lines ? (
+        <p className="font-story text-[0.86em] leading-[1.62] hyphens-auto">
+          {lines.map((line, i) => (
+            <span key={i} className={line.heading ? "my-[0.5em] block text-center font-semibold" : undefined}>
+              {line.dialogue ? (
+                <mark
+                  className={cn(
+                    "rounded-[0.15em] bg-transparent bg-no-repeat text-inherit [background-size:0%_100%] [box-decoration-break:clone]",
+                    lit && "animate-marker",
+                  )}
+                  style={{
+                    backgroundImage: `linear-gradient(${markers[quotes[i] % 4]}, ${markers[quotes[i] % 4]})`,
+                    animationDelay: `${0.3 + quotes[i] * 0.55}s`,
+                  }}
+                >
+                  {line.source}
+                </mark>
+              ) : (
+                line.source
+              )}{" "}
+            </span>
+          ))}
+        </p>
+      ) : (
+        // Photos of a book have no words yet, so the lines fill up while they are read.
+        <div className="space-y-[0.95em] pt-[0.4em]">
+          {[96, 100, 91, 98, 62, 97, 100, 88, 95, 40].map((width, i) => (
+            <span
+              key={i}
+              className="block h-[0.42em] overflow-hidden rounded-full bg-[#2b3040]/10"
+              style={{ width: `${width}%` }}
+            >
+              {lit && (
+                <span
+                  className="block h-full origin-left animate-ink rounded-full bg-[#2b3040]/45"
+                  style={{ animationDelay: `${i * 0.35}s` }}
+                />
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+      <span className="absolute inset-x-0 bottom-0 h-[3.4em] bg-linear-to-t from-[#f8f2e6] to-transparent" />
+    </div>
+  );
+}
+
+type OpeningBookProps = { title: string; colour: string; passages?: Passage[]; className?: string };
+
+/** The reader's own book, open, with its pages turning while we get it ready. */
+export function OpeningBook({ title, colour, passages, className }: OpeningBookProps) {
+  const pages = useMemo(() => pagesOf(passages), [passages]);
+  const [turned, setTurned] = useState(0);
+  const at = (i: number) => (pages.length ? pages[i % pages.length] : undefined);
+  const half = "absolute inset-y-0 w-1/2";
+  return (
+    <div
+      className={cn("relative h-[22.5em] w-[33em] shrink-0 text-[0.62rem] max-lg:mx-auto lg:text-[0.98rem]", className)}
+      aria-hidden
+    >
+      <div className="absolute inset-x-[4%] -bottom-[1.6em] h-[3.4em] rounded-full bg-black/45 blur-[1.4em]" />
+      <div
+        className="absolute -inset-[0.55em] rounded-[0.6em] shadow-[inset_0_0_0_0.08em_#ffffff24]"
+        style={{ backgroundColor: `color-mix(in srgb, ${colour} 58%, black)` }}
+      />
+      {/* The pages under the open ones. */}
+      <div className="absolute inset-0 translate-y-[0.3em] rounded-[0.3em] bg-[#cfc5b2] shadow-[-0.18em_0_0_#e6dcc8,0.18em_0_0_#e6dcc8]" />
+      <div key={turned} className="absolute inset-0 [perspective:80em] [transform-style:preserve-3d]">
+        <div className={cn(half, "left-0")}>
+          {turned ? (
+            <PrintedPage lines={at(turned * 2 - 1)} side="left" lit />
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-[1.1em] rounded-l-[0.25em] bg-[linear-gradient(90deg,#f3ebdc,#fcf8f0_55%,#f1e8d8_88%,#c9ba9f)] px-[1.8em] text-center text-[#26304f]">
+              <span className="absolute inset-[1.1em] border-[0.08em] border-[#26304f]/25" />
+              <p className="line-clamp-5 font-story text-[1.75em] leading-[1.15] font-medium text-balance">{title}</p>
+              <span className="h-px w-[2.4em] bg-current opacity-40" />
+            </div>
+          )}
+        </div>
+        <div className={cn(half, "right-0")}>
+          <PrintedPage lines={at(turned * 2 + 2)} side="right" />
+        </div>
+        <div
+          className={cn(half, "right-0 origin-left animate-turn [transform-style:preserve-3d]")}
+          onAnimationEnd={(event) => event.target === event.currentTarget && setTurned(turned + 1)}
         >
-          {children}
-        </select>
-        <ChevronDownIcon className="pointer-events-none absolute inset-y-0 right-4 my-auto size-4.75 text-muted-foreground" />
-      </span>
-    </label>
+          <div className="absolute inset-0 [backface-visibility:hidden]">
+            <PrintedPage lines={at(turned * 2)} side="right" lit />
+          </div>
+          <div className="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
+            <PrintedPage lines={at(turned * 2 + 1)} side="left" />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

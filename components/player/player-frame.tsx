@@ -272,7 +272,7 @@ function MoreMenu({ speed, onSpeed, onCast, language, music }: PlayerFrameProps)
   const router = useRouter();
   const item =
     "flex h-11 cursor-pointer items-center gap-3 rounded-[0.625rem] px-3 text-[0.9375rem] font-medium outline-none data-highlighted:bg-white/10 [&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:text-white/65";
-  const line = <MenuSeparator className="mx-3 my-1.5 h-px bg-white/10" />;
+  const line = <MenuSeparator className="mx-3 my-2 h-px bg-white/12" />;
   return (
     <Menu>
       <MenuTrigger
@@ -286,7 +286,7 @@ function MoreMenu({ speed, onSpeed, onCast, language, music }: PlayerFrameProps)
         align="end"
         sideOffset={8}
         style={night}
-        className="night z-50 w-72 origin-(--transform-origin) rounded-2xl border border-white/12 bg-ink p-1.5 shadow-[0_1.25rem_3.5rem_#00000080] transition-[opacity,scale] duration-150 ease-glide outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+        className="night z-50 w-84 max-w-[calc(100vw-1.5rem)] origin-(--transform-origin) rounded-2xl border border-glow/25 bg-[color-mix(in_srgb,var(--tint)_68%,black)] p-2 shadow-[0_1.25rem_3rem_#00000066] transition-[opacity,scale] duration-150 ease-glide outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
       >
         <MenuItem value="cast" className={item} onSelect={onCast}>
           <UsersIcon /> Cast and voices
@@ -323,13 +323,13 @@ function MoreMenu({ speed, onSpeed, onCast, language, music }: PlayerFrameProps)
         <MenuRadioGroup
           value={String(speed)}
           onValueChange={(value) => onSpeed(Number(value))}
-          className="m-1.5 grid grid-cols-5 rounded-[0.625rem] bg-white/8 p-0.75"
+          className="grid grid-cols-5 gap-1.5 px-3 pt-3.5 pb-2.5"
         >
           {speeds.map((choice) => (
             <MenuRadioItem
               key={choice}
               value={String(choice)}
-              className="grid h-9 cursor-pointer place-items-center rounded-lg text-[0.8438rem] font-medium text-white/75 tabular-nums outline-none data-checked:bg-white data-checked:text-ink data-highlighted:not-data-checked:bg-white/10"
+              className="grid h-10 cursor-pointer place-items-center rounded-[0.625rem] bg-white/8 text-[0.875rem] font-medium text-white/80 tabular-nums transition-colors outline-none data-checked:bg-glow data-checked:font-semibold data-checked:text-ink data-highlighted:not-data-checked:bg-white/18 data-highlighted:data-checked:ring-2 data-highlighted:data-checked:ring-white/60"
             >
               {choice}×
             </MenuRadioItem>

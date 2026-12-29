@@ -55,7 +55,9 @@
   --animate-arrive: arrive 0.5s var(--ease-glide) backwards;
   --animate-level: level 0.7s ease-in-out infinite alternate;
   --animate-shelve: shelve 0.7s var(--ease-glide) backwards;
-  --animate-leaf: leaf 4.8s ease-in-out infinite;
+  --animate-turn: turn 5.4s ease-in-out both;
+  --animate-marker: marker 0.7s ease-out forwards;
+  --animate-ink: ink 0.9s ease-out backwards;
 
   @keyframes arrive {
     from {
@@ -103,23 +105,24 @@
       transform: translate(-24%, -17.7%);
     }
   }
-  /* A page of the opening book. */
-  @keyframes leaf {
-    0% {
-      opacity: 0;
-      transform: rotateY(-4deg);
+  /* A page of the opening book: it rests while it is read, then turns. */
+  @keyframes turn {
+    0%,
+    78% {
+      transform: none;
     }
-    10% {
-      opacity: 1;
-    }
-    70% {
-      opacity: 1;
-      transform: rotateY(-152deg);
-    }
-    85%,
     100% {
-      opacity: 0;
-      transform: rotateY(-152deg);
+      transform: rotateY(-180deg);
+    }
+  }
+  @keyframes marker {
+    to {
+      background-size: 100% 100%;
+    }
+  }
+  @keyframes ink {
+    from {
+      scale: 0 1;
     }
   }
 }

@@ -7,6 +7,7 @@ import {
   isVoice,
   rankedVoices,
   restoreCast,
+  styleVoices,
   voiceLabel,
   voicePitch,
   voices,
@@ -36,13 +37,13 @@ test("age, gender and character choose the actor", () => {
   assert.equal(best({ voiceHint: "male", age: "teen", tone: "playful" }), "rohan");
   assert.equal(best({ voiceHint: "male", years: 45, tone: "intense" }), "varun");
   assert.notEqual(best({ voiceHint: "male", age: "older" }), "varun");
-  // The first old man, old woman and child get the closest voices. The next ones get a measured actor.
+  // The first old man and old woman get the closest voices. The next ones get a measured actor.
   const both = (person) => rankedVoices("en", person, new Set(["ratan"])).slice(0, 2);
   assert.equal(both({ voiceHint: "male", years: 80 })[0], "mani_hi_conversational");
   const [old, next] = both({ voiceHint: "female", age: "older", tone: "calm" });
   assert.equal(old, "aparna_en_companion");
   assert.ok(["priya", "tanya", "roopa"].includes(next));
-  assert.deepEqual(both({ voiceHint: "female", years: 7, tone: "playful" }), ["nupur_en_kids", "pooja"]);
+  assert.deepEqual(both({ voiceHint: "female", years: 7, tone: "playful" }), ["pooja", "shruti"]);
   assert.equal(rankedVoices("en", { years: 80, voiceHint: "male" }, new Set(["mani"]))[0].includes("_"), false);
   for (const tone of ["calm", "gentle", "bold", "neutral"]) {
     const first = rankedVoices("en", { voiceHint: "female", years: 70, tone }, new Set()).slice(0, 4);
@@ -91,6 +92,18 @@ test("books from before Bulbul v3 keep their recorded voices and their own sound
   assert.equal(voicePitch("nupur_en_kids", { age: "child" }), 0);
   assert.equal(voiceLabel("nupur_en_kids"), "Nupur - kids");
   assert.notEqual(identity(assignVoice(cast, "en", "Sam", "male")), "nupur");
+});
+
+test("a child in a play gets a light voice that is easy to hear for a long time, in every language", () => {
+  for (const code of languageCodes)
+    for (const voiceHint of ["female", "male"]) {
+      const [voice] = styleVoices(code, { age: "child", years: 7, voiceHint, kind: "ordinary" }, initialCast(code));
+      assert.ok(voice && !voice.includes("_kids"), code + " " + voice);
+    }
+  assert.equal(
+    styleVoices("en", { age: "child", years: 7, voiceHint: "male" }, initialCast("en"))[0],
+    "ishita_en_stories",
+  );
 });
 
 test("only real voice names reach Sarvam", () => {

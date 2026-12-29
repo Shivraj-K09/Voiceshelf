@@ -1,14 +1,64 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react";
 import { cn } from "cn";
 import { Input } from "@/components/ui/input";
-import { Night } from "./scene";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Night, useNight } from "./scene";
 
 /** Put it after the size, which would reset the line height. */
 export const pageTitle = "font-heading font-semibold tracking-[-0.028em] text-balance leading-[1.12]";
 export const field =
   "h-14 w-full rounded-[0.875rem] border border-input bg-[color-mix(in_srgb,var(--tint)_70%,black)] px-4 text-base";
+
+type ChoiceProps = {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  disabled?: boolean;
+};
+
+/** One field with a list of choices, in the colours of the open book. */
+export function Choice({ label, value, onChange, options, disabled }: ChoiceProps) {
+  const night = useNight();
+  const id = useId();
+  return (
+    <div className="min-w-0 text-[0.9375rem]">
+      <p id={id} className="mb-2.25 font-semibold">
+        {label}
+      </p>
+      <Select items={options} value={value} onValueChange={(next) => next && onChange(next)} disabled={disabled}>
+        <SelectTrigger
+          aria-labelledby={id}
+          className={cn(
+            field,
+            "cursor-pointer data-[size=default]:h-14 hover:border-white/30 data-open:border-white/30 [&_svg:not([class*='size-'])]:size-4.75 [&>svg]:size-4.75 [&>svg]:transition-transform data-open:[&>svg]:rotate-180",
+          )}
+        >
+          <SelectValue className="min-w-0 truncate" />
+        </SelectTrigger>
+        <SelectContent
+          align="start"
+          sideOffset={8}
+          alignItemWithTrigger={false}
+          style={night}
+          className="night z-50 max-h-[min(var(--available-height),23.5rem)] rounded-2xl bg-[color-mix(in_srgb,var(--tint)_68%,black)] p-1.5 text-white shadow-[0_1.25rem_3rem_#00000066] ring-glow/25 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-button]:hidden [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-glow/35 [&::-webkit-scrollbar-track]:my-3 [&::-webkit-scrollbar-track]:bg-transparent"
+        >
+          {options.map((option) => (
+            <SelectItem
+              key={option.value}
+              value={option.value}
+              className="min-h-11 cursor-pointer rounded-[0.625rem] pr-10 pl-3 text-[0.9375rem] font-medium focus:bg-white/10 focus:text-white data-highlighted:bg-white/10 aria-selected:text-glow aria-selected:focus:text-glow"
+            >
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 /** The slim bar on every page of the app. */
 export function TopBar({

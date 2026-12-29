@@ -6,7 +6,7 @@ import Link from "next/link";
 import { CheckIcon, LoaderCircleIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { cn } from "cn";
 import { Logo } from "@/components/shared/logo";
-import { storageMessage } from "@/lib/books/storage";
+import { saveProgress, storageMessage } from "@/lib/books/storage";
 import { readCovers, removeBook } from "@/lib/books/library";
 import { EmptyBook, freeBooks, RealBook, type CoverLook } from "./book-cover";
 import { Panel } from "@/components/shared/panel";
@@ -252,7 +252,13 @@ function Shelf() {
                 className="grow"
                 aria-busy={opening}
                 disabled={opening || !book.href}
-                onClick={() => startOpening(() => router.push(book.href!))}
+                onClick={() =>
+                  startOpening(async () => {
+                    // A finished book starts from the first line again.
+                    if (finished && !book.free) await saveProgress(book.id, 0).catch(() => {});
+                    router.push(book.href!);
+                  })
+                }
               >
                 <Action className={cn(opening && "motion-safe:animate-spin")} />
                 {finished ? "Listen again" : book.progress ? "Continue listening" : "Start listening"}

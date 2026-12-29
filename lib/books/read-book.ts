@@ -36,6 +36,9 @@ const speech = new RegExp(
 
 const sentenceEnd = /(?<!\b(?:Mr|Mrs|Ms|Dr|St|Prof|Capt))[.!?।]["'”’]?(?=\s)/gu;
 
+/** Files that know which lines are titles put this in front of them. Nobody types it. */
+const mark = "\u0001";
+
 /** Where to cut a long text: after a sentence if possible, so a voice never stops halfway through one. */
 function cut(rest: string) {
   if (rest.length <= 260) return rest.length;
@@ -56,9 +59,13 @@ function cut(rest: string) {
  */
 function skipContents(lines: string[]) {
   const titles = new Set<string>();
-  const at = lines.findIndex((line) => /^(?:table of )?contents[.:]?$/i.test(line));
+  const at = lines.findIndex((line) => /^(?:table of )?contents[.:]?$/i.test(line.replace(mark, "")));
   if (at < 0) return { lines, titles };
-  const plain = (line: string) => line.replace(/[\s.\u2026]*\d*$/u, "").toLowerCase();
+  const plain = (line: string) =>
+    line
+      .replace(mark, "")
+      .replace(/[\s.\u2026]*\d*$/u, "")
+      .toLowerCase();
   const last = new Map(lines.map((line, i) => [plain(line), i]));
   let end = at + 1;
   for (let i = end; i < lines.length; i++) {
@@ -84,6 +91,8 @@ export function splitPage(text: string, page: number): Passage[] {
     ),
   );
   let lines = all.filter(Boolean);
+  const marked = new Set<number>();
+  lines = lines.map((line, i) => (line.startsWith(mark) ? (marked.add(i), line.slice(1).trim()) : line));
   // An empty line between two others is a new paragraph.
   const breaks = new Set<number>();
   let count = 0;
@@ -95,10 +104,13 @@ export function splitPage(text: string, page: number): Passage[] {
   if (page === 1 && title.length <= 60 && !/[.!?]["'”’]?$/u.test(title)) {
     lines = [title];
     breaks.clear();
+    marked.clear();
   }
   // A title stands on its own line, so it can open the scene instead of running into the story.
   const isHeading = (line: string, i: number) =>
     titles.has(line.toLowerCase()) ||
+    // Some files use the look of a title for whole paragraphs.
+    (marked.has(i) && line.length <= 90 && /[\p{L}\p{N}]/u.test(line)) ||
     (line.length <= 60 &&
       !/[.!?,;:]["'”’]?$/u.test(line) &&
       /^[\p{Lu}\d]/u.test(line) &&
@@ -151,19 +163,20 @@ export class PicturesOnly extends Error {
   }
 }
 
-async function readPages(file: File, signal: AbortSignal) {
-  if (/\.txt$/i.test(file.name)) return [await file.text()];
+/** The pages, and the title if the file knows it. */
+async function readPages(file: File, signal: AbortSignal): Promise<[string[], string?]> {
+  if (/\.txt$/i.test(file.name)) return [[await file.text()]];
   if (/\.(epub|docx)$/i.test(file.name)) {
     const { default: JSZip } = await import("jszip");
     const zip = await JSZip.loadAsync(file);
     const xml = async (path: string) =>
       new DOMParser().parseFromString(await zip.file(path)!.async("string"), "application/xml");
     if (/\.docx$/i.test(file.name)) {
-      return [
-        Array.from((await xml("word/document.xml")).getElementsByTagNameNS("*", "p"), (p) => p.textContent).join(
-          "\n\n",
-        ),
-      ];
+      const paragraphs = Array.from(
+        (await xml("word/document.xml")).getElementsByTagNameNS("*", "p"),
+        (p) => p.textContent,
+      );
+      return [[paragraphs.join("\n\n")]];
     }
     const path = (await xml("META-INF/container.xml")).querySelector("rootfile")!.getAttribute("full-path")!;
     const manifest = await xml(path);
@@ -173,11 +186,20 @@ async function readPages(file: File, signal: AbortSignal) {
       const href = manifest.getElementById(ref.getAttribute("idref")!)!.getAttribute("href")!;
       const chapter = decodeURIComponent(new URL(href, "https://local.invalid/" + path).pathname.slice(1));
       const body = (await xml(chapter)).querySelector("body");
-      body?.querySelectorAll("p, div, li, blockquote, h1, h2, h3, h4, h5, h6").forEach((block) => block.append("\n\n"));
+      // A title can be printed over two lines, but it is said in one breath.
+      body?.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((title) => {
+        title.querySelectorAll("br").forEach((line) => line.replaceWith(" "));
+        const text = title.textContent.replace(/\s+/g, " ").trim();
+        if (text) title.textContent = "\n\n" + mark + text;
+      });
+      body
+        ?.querySelectorAll("p, div, li, tr, blockquote, h1, h2, h3, h4, h5, h6")
+        .forEach((block) => block.append("\n\n"));
       body?.querySelectorAll("br").forEach((line) => line.append("\n"));
       pages.push(body?.textContent ?? "");
     }
-    return pages;
+    const title = manifest.getElementsByTagNameNS("*", "title")[0]?.textContent.replace(/\s+/g, " ").trim();
+    return [pages, title || undefined];
   }
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).href;
@@ -204,14 +226,15 @@ async function readPages(file: File, signal: AbortSignal) {
       pages.flatMap((text, i) => ((text.match(/\p{L}/gu)?.length ?? 0) >= 25 ? [[i, text]] : [])),
     );
     if (Object.keys(known).length < pages.length / 2) throw new PicturesOnly(pages.length, known);
-    return pages;
+    return [pages];
   } finally {
     await task.destroy();
   }
 }
 
 export async function extractStory(file: File, language: Language, signal: AbortSignal): Promise<Narration> {
-  return buildStory(await readPages(file, signal), language);
+  const [pages, title] = await readPages(file, signal);
+  return { ...buildStory(pages, language), title };
 }
 
 export function buildStory(pages: string[], language: Language): Narration {

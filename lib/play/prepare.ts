@@ -19,7 +19,7 @@ import {
   spokenEdit,
   stageCast,
 } from "./script-checks";
-import { type Person } from "./people";
+import { namedIn, type Person } from "./people";
 import { dramaScene, readDrama, type Drama } from "./drama";
 import { sceneRequest, resolveScene, type Reading } from "./speakers";
 import { delivery, direct } from "./narrator";
@@ -31,6 +31,7 @@ import {
   chooseScenes,
   cutToLength,
   everyone,
+  findStory,
   introductions,
   readNotes,
   segments,
@@ -64,6 +65,9 @@ export type Narration = {
   /** How much of the book to play. Books saved earlier have none, and play every scene. */
   length?: Length;
   read?: boolean;
+  /** False until the licence, contents and notes around the story are cut. Books saved earlier have none. */
+  trimmed?: boolean;
+  title?: string;
   /** True until the listener has heard the first minutes and wants more. No money is spent beyond them before that. */
   trial?: boolean;
   /** What the readers found, until the scenes are chosen. */
@@ -422,6 +426,17 @@ async function adaptScene(
   return rows;
 }
 
+/** Leaves only the story. If nobody can say where it starts, the whole file stays. */
+async function trimStep(book: Narration, key: string, signal: AbortSignal) {
+  const { language } = book;
+  const { passages, title } = await findStory(book.passages, language, async (edge, lines) =>
+    (await request({ key, language, edge, lines }, signal)).json(),
+  );
+  book.passages = passages;
+  book.title ||= title || undefined;
+  book.trimmed = true;
+}
+
 /**
  * Reads the whole book. All parts are read at the same time, so a thousand pages take about as long as a hundred. What
  * has been read is saved after each step, and only missing parts are asked for again.
@@ -510,9 +525,8 @@ async function dramaStep(book: Narration, key: string, signal: AbortSignal) {
   const registry = book.registry ?? [];
   const { body, end, text } = dramaScene(passages, start);
   if (text && text.length < 200 && end < passages.length) return false;
-  const near = text.toLowerCase();
   const people = registry
-    .filter((p) => [p.name, ...p.aliases].some((name) => near.includes(name.toLowerCase())))
+    .filter((p) => [p.name, ...p.aliases].some((name) => namedIn(text, name)))
     .slice(0, 24)
     .map(({ name, voiceHint, age, who, nature, speech }) => ({ name, voiceHint, age, who, nature, speech }));
   const before = [
@@ -593,6 +607,7 @@ export async function prepareStep(
   onRead?: (done: number, total: number, people: string[]) => void,
 ) {
   signal.throwIfAborted();
+  if (book.trimmed === false && !book.parts.length) return trimStep(book, key, signal);
   if (book.stage && book.length && !book.read && !book.parts.length) return readStep(book, key, signal, onRead);
   const { language, passages, clips, parts, names } = book;
   const start = clips.length;
@@ -791,6 +806,12 @@ export const castManner = (book: Pick<Narration, "assignments">, speaker: string
   return { pitch, tempo };
 };
 
+/**
+ * How freely an actor in a play speaks, from 0 to 1. Sarvam uses 0.6. In a listening test of the same lines in three ways,
+ * the listener chose this one.
+ */
+const freely = 0.95;
+
 export async function renderVoice(
   language: Language,
   key: string,
@@ -810,6 +831,8 @@ export async function renderVoice(
   // The actor's steady pitch for this part, plus what the feeling adds. Voices saved earlier are left alone.
   const pitch = voice.includes("_") ? 0 : Math.round((steady.pitch + (manner?.pitch ?? 0)) * 1000) / 1000;
   const pace = Math.round((manner?.pace ?? 1) * steady.tempo * 1000) / 1000;
-  const response = await request({ language, key, voice, text: words, ...manner, pitch, pace }, signal);
+  // Lines of a play come without a manner, because the words carry the feeling. Only the style voices were tested.
+  const acting = !manner && voice.includes("_") ? { temperature: freely } : manner;
+  const response = await request({ language, key, voice, text: words, ...acting, pitch, pace }, signal);
   return response.blob();
 }

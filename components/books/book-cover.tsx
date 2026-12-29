@@ -190,34 +190,6 @@ export function CastShelf({ names, className }: { names: string[]; className?: s
   );
 }
 
-/** The book opens and its pages turn while we get it ready. Text size sets how large it is. */
-export function OpeningBook({ title, colour, className }: { title: string; colour: string; className?: string }) {
-  const half = "absolute top-[2.2em] left-[10.5em] h-[23em] w-[16.25em] origin-left rounded-r-[0.2em]";
-  const paper = "bg-[linear-gradient(90deg,#cdbfa6,#f0e9db_16%,#fbf7ef_50%,#f6f0e4)]";
-  return (
-    <div className={cn("relative h-[27.5em] w-[27.5em] shrink-0 [perspective:75em]", className)} aria-hidden>
-      <div className="absolute inset-x-[2em] bottom-0 h-[3em] rounded-full bg-black/50 blur-[1.2em]" />
-      <div
-        className={cn(half, "-translate-y-[0.4em] h-[23.9em] w-[16.9em]")}
-        style={{ backgroundColor: `color-mix(in srgb, ${colour} 48%, black)` }}
-      />
-      <div className={cn(half, "translate-[0.35em] bg-[#cfc5b2]")} />
-      <div className={cn(half, paper, "flex flex-col items-center justify-center gap-[1.1em] px-[2em] text-center")}>
-        <p className="line-clamp-5 font-story text-[1.9em] leading-[1.15] font-medium text-[#26352f]">{title}</p>
-        <span className="h-px w-[2.2em] bg-[#26352f]/40" />
-      </div>
-      <div
-        className={cn(half, "[transform:rotateY(-156deg)]")}
-        style={{ backgroundColor: colour, boxShadow: `inset 0 0 0 0.45em ${colour}, inset 0 0 0 20em #ffffff8c` }}
-      />
-      {[0, 1.6, 3.2].map((delay) => (
-        <div key={delay} className={cn(half, paper, "animate-leaf")} style={{ animationDelay: `${delay}s` }} />
-      ))}
-      <div className="absolute inset-y-[1em] left-[2.5em] w-[17em] bg-[radial-gradient(closest-side,#ffd98a5c,transparent)]" />
-    </div>
-  );
-}
-
 const sheet = "bg-[#fcf8f0] text-[#26304f]";
 
 /** The last two pages: who spoke, and the end. */

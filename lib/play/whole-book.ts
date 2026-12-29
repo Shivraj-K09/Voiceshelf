@@ -117,6 +117,84 @@ export const segmentText = (passages: Passage[], { from, to }: Segment) =>
     .map((p) => p.source)
     .join(" ");
 
+/** How many lines of the front, or of the back, one look covers. */
+const look = 240;
+/** The first words of each line are enough to tell a licence from a story. */
+export const glance = (passages: Passage[], from: number, to: number) =>
+  passages.slice(from, to).map((p) => (p.heading ? "# " : "") + p.source.slice(0, 110));
+
+type Edge = { line?: unknown; extra?: unknown; found?: unknown; title?: unknown; spoken?: unknown };
+
+/**
+ * A file is more than its story: licences, credits, contents and notes come before and after it, in every shape. We ask
+ * where the story starts and ends instead of guessing from how one publisher prints its books. A strange answer changes
+ * nothing, because a page too many is better than a lost chapter.
+ */
+export async function findStory(
+  passages: Passage[],
+  language: Language,
+  ask: (edge: "start" | "end", lines: string[]) => Promise<Edge>,
+) {
+  const total = passages.length;
+  const line = ({ found, line, extra }: Edge, count: number) => {
+    if (found !== true || !Number.isInteger(line) || (line as number) < 0 || (line as number) >= count) return;
+    const own = line as number;
+    // At the start the reader also names the last line to skip. It is sometimes one line off, so keep the safer one.
+    const next = Number.isInteger(extra) ? (extra as number) + 1 : own;
+    return next >= 0 && next < own && own - next <= 6 ? next : own;
+  };
+  const titled = (p: Passage) =>
+    p.heading || (!p.dialogue && p.source.length <= 90 && !/^\p{Ll}|[.!?,;:\u0964]["'\u201d\u2019)]*$/u.test(p.source));
+  let title = "";
+  let spoken = "";
+  const start = async () => {
+    // A long introduction can fill more than one look, but a story never starts after half of the book.
+    for (let from = 0; from < total && from < Math.max(look, total / 2) && from < look * 4; from += look) {
+      const lines = glance(passages, from, from + look);
+      const answer = await ask("start", lines);
+      if (!from) {
+        title = words(answer.title, 120);
+        spoken = words(answer.spoken, 120);
+      }
+      const at = line(answer, lines.length);
+      if (at === undefined) continue;
+      // Many titles in a row are still a list of chapters. The last one is the chapter that begins.
+      let prose = from + at;
+      while (prose < total && titled(passages[prose])) prose++;
+      return prose < total && prose - from - at > 3 ? prose - 1 : from + at;
+    }
+    return 0;
+  };
+  const end = async () => {
+    const from = Math.max(0, total - look);
+    const lines = glance(passages, from, total);
+    const at = line(await ask("end", lines), lines.length);
+    if (at === undefined) return total;
+    let last = from + at + 1;
+    // Pages after a story begin with a title. Until there is one, we are still in the story.
+    for (const most = last + 30; last < Math.min(total, most) && !titled(passages[last]);) last++;
+    return last;
+  };
+  let [first, last] = await Promise.all([start(), end()]);
+  const letters = lettersIn(passages);
+  // Notes at the back can be long, but whoever finds almost no story has lost their place.
+  if (last <= first || lettersIn(passages, first, last) < letters * 0.3) [first, last] = [0, total];
+  // Only a title the book really prints.
+  const front = plain(segmentText(passages, { from: 0, to: Math.min(total, look), letters: 0 }));
+  if (!title || !front.includes(plain(title))) title = "";
+  const story = passages.slice(first, last);
+  // The pages we cut had the title on them, and a play still starts with its name.
+  if (title && first && plain(story[0].source).trim() !== plain(title).trim())
+    story.unshift({
+      page: story[0].page,
+      source: /^\P{Ll}/u.test(spoken) && writtenIn(language, spoken) ? spoken : title,
+      dialogue: false,
+      heading: true,
+      ...(story[0].opens && { opens: true }),
+    });
+  return { passages: first || last < total ? story : passages, title };
+}
+
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const words = (value: unknown, max: number) =>
@@ -164,7 +242,8 @@ export function readNotes(raw: unknown, part: Segment[], passages: Passage[], la
   const people: Person[] = [];
   for (const item of Array.isArray(raw.people) ? raw.people : []) {
     if (!object(item)) continue;
-    const name = words(item.name, 80);
+    // "the White Rabbit" is a name too. Without its article it is the same in every part of the book.
+    const name = words(item.name, 80).replace(/^(?:[Tt]he|an?) (?=\p{L})/u, "");
     if (!plausible(name) || role.test(name) || !text.includes(plain(name)) || lookup(people, name)) continue;
     const number =
       typeof item.years === "number" && item.years >= 1 && item.years <= 120 ? Math.round(item.years) : undefined;
@@ -230,7 +309,6 @@ export function everyone(parts: Notes[]): Person[] {
     if (!known.age || known.age === "unknown") known.age = found.age;
     // Two readers may disagree. The years must fit the age we kept, or an adult gets an old person's voice.
     if (known.age === found.age) known.years ??= found.years;
-    if (known.voiceHint === "unknown") known.voiceHint = found.voiceHint;
     known.depth ??= found.depth;
     known.who ??= found.who;
     known.nature ??= found.nature;
@@ -241,6 +319,10 @@ export function everyone(parts: Notes[]): Person[] {
     const said = parts.flatMap((part) => lookup(part.people, person.name)?.tone ?? []).filter((t) => t !== "neutral");
     const count = (tone: string) => said.filter((t) => t === tone).length;
     if (said.length) person.tone = said.reduce((best, t) => (count(t) > count(best) ? t : best));
+    // He or she, the same way. The first reader called Alice a man.
+    const hints = parts.map((part) => lookup(part.people, person.name)?.voiceHint);
+    const [men, women] = ["male", "female"].map((hint) => hints.filter((h) => h === hint).length);
+    if (men !== women) person.voiceHint = men > women ? "male" : "female";
   }
   return people;
 }

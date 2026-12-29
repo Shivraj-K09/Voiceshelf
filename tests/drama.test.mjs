@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dramaScene, readDrama } from "../lib/play/drama.ts";
-import { prepareStep } from "../lib/play/prepare.ts";
+import { prepareStep, renderVoice } from "../lib/play/prepare.ts";
 import { beat } from "../lib/play/narrator.ts";
 import { rhythm } from "../lib/voices/playback.ts";
 import { assignVoice, initialCast } from "../lib/voices/casting.ts";
@@ -92,7 +92,10 @@ for (const language of languageCodes)
     for (const voice of voices)
       if (voice.includes("_")) assert.equal(voice.split("_")[1], language === "od" ? "or" : language);
     if (language === "en")
-      assert.deepEqual([voices[0], voices[2], voices[4]], ["varun_en_suspense", "ishita_en_stories", "nupur_en_kids"]);
+      assert.deepEqual(
+        [voices[0], voices[2], voices[4]],
+        ["varun_en_suspense", "ishita_en_stories", "aditi_en_stories"],
+      );
   });
 
 test("the app writes a play, keeps the acting alone, and falls back when the writer fails", async () => {
@@ -163,6 +166,36 @@ test("the app writes a play, keeps the acting alone, and falls back when the wri
     globalThis.fetch = old;
     console.warn = warn;
   }
+});
+
+test("an actor in a play speaks freely, and other lines keep the manner they were given", async () => {
+  const old = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (_, options) => {
+    sent.push(JSON.parse(options.body));
+    return new Response(new Blob(["sound"]));
+  };
+  try {
+    const { signal } = new AbortController();
+    await renderVoice("en", "offline", "ishita_en_stories", "It fits, it really fits!", signal);
+    await renderVoice("en", "offline", "ratan", "The boat sails home.", signal);
+    await renderVoice("en", "offline", "ratan", "Hush.", signal, {
+      pace: 0.9,
+      loudness: 1,
+      temperature: 0.7,
+      pitch: 0,
+    });
+  } finally {
+    globalThis.fetch = old;
+  }
+  assert.deepEqual(
+    sent.map((body) => [body.temperature, body.pace]),
+    [
+      [0.95, 1],
+      [undefined, 1],
+      [0.7, 0.9],
+    ],
+  );
 });
 
 test("a tiger keeps the deep voice, also when a sly little jackal speaks first", () => {

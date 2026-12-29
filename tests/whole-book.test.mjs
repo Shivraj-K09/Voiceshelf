@@ -6,6 +6,7 @@ import {
   chooseScenes,
   cutToLength,
   everyone,
+  findStory,
   introductions,
   readNotes,
   segments,
@@ -14,6 +15,7 @@ import {
   trial,
 } from "../lib/play/whole-book.ts";
 import { splitPage } from "../lib/books/read-book.ts";
+import { namedIn } from "../lib/play/people.ts";
 import { bookId } from "../lib/books/library.ts";
 import { nextStep } from "../lib/play/prepare.ts";
 import { initialCast } from "../lib/voices/casting.ts";
@@ -434,4 +436,77 @@ test("a stretch that is too long keeps its beginning instead of falling to piece
   const keep = [0, ...Array.from({ length: 18 }, (_, i) => i + 3), 40, 41, 42, 60, 61, 62];
   const chosen = chooseScenes(scenes, "half", keep);
   for (const i of [0, 3, 4, 5, 6, 7, 60, 61, 62]) assert.ok(chosen.has(i), "scene " + i);
+});
+
+test("the pages around a story are cut, its title stays, and a strange answer cuts nothing", async () => {
+  const text = [
+    "River Tales",
+    "All rights reserved. Printed in Pune.",
+    "The river was high.",
+    ...Array.from({ length: 20 }, (_, i) => "Asha crossed the river again on day " + i + "."),
+    "Then she went home.",
+    "Also from this publisher",
+    "Hill Tales.",
+  ];
+  const passages = text.map((source) => ({ page: 1, source }));
+  const cut = (start, end, language = "en") =>
+    findStory(passages, language, async (edge) => (edge === "start" ? start : end));
+  const start = { title: "River Tales", spoken: "River Tales", found: true, extra: 1, line: 2 };
+  const end = { found: true, line: 23 };
+  const good = await cut(start, end);
+  assert.deepEqual(
+    good.passages.map((p) => p.source),
+    ["River Tales", ...text.slice(2, 24)],
+  );
+  assert.ok(good.passages[0].heading);
+  // One line too far is one lost sentence, so the line beside it is trusted.
+  assert.equal((await cut({ ...start, line: 3 }, end)).passages[1].source, "The river was high.");
+  assert.equal((await cut(start, { ...end, line: 12 })).passages.at(-1).source, "Then she went home.");
+  const list = ["One", "Two", "Three", "Four", "One"].map((source) => ({ page: 1, source }));
+  const listed = await findStory([...list, ...passages.slice(2, 24)], "en", async (edge) => ({
+    found: true,
+    line: edge === "start" ? 0 : 26,
+  }));
+  assert.deepEqual(
+    listed.passages.slice(0, 2).map((p) => p.source),
+    ["One", "The river was high."],
+  );
+  // The title is spoken in the listener's language, and never one that the book does not have.
+  assert.equal((await cut({ ...start, spoken: "नदी की कहानियाँ" }, end, "hi")).passages[0].source, "नदी की कहानियाँ");
+  assert.equal((await cut({ ...start, title: "Hill Songs" }, end)).title, "");
+  for (const bad of [{}, { found: false, line: 5 }, { found: true, line: 99 }, { found: true, line: "2" }])
+    assert.equal((await cut(bad, bad)).passages, passages);
+  assert.equal((await cut({ ...start, extra: 21, line: 22 }, end)).passages, passages);
+});
+
+test("titles that a file marks are titles, but a whole paragraph is not", () => {
+  const long = "This paragraph only looks like a title because somebody liked large letters, and it goes on and on. ";
+  const passages = splitPage("\u0001The Pool of Tears\n\nAlice cried.\n\n\u0001" + long, 2);
+  assert.deepEqual(
+    passages.map((p) => [!!p.heading, p.source]),
+    [
+      [true, "The Pool of Tears"],
+      [false, "Alice cried."],
+      [false, long.trim()],
+    ],
+  );
+});
+
+test("somebody called the White Rabbit keeps the name in every part", () => {
+  const passages = [{ page: 1, source: "The White Rabbit ran past Alice." }];
+  const part = segments(passages);
+  const found = (name) =>
+    readNotes({ people: [{ name, aliases: [] }], scenes: { 0: { gist: "", weight: 3 } } }, part, passages, "en").people;
+  assert.deepEqual(
+    ["the White Rabbit", "The White Rabbit", "White Rabbit"].map((name) => found(name)[0]?.name),
+    ["White Rabbit", "White Rabbit", "White Rabbit"],
+  );
+});
+
+test("a person is in a scene only when the scene names them", () => {
+  assert.ok(namedIn("“Off with her head!” said the King.", "King"));
+  assert.ok(namedIn("मीरा ने दीया जलाया।", "मीरा"));
+  assert.ok(!namedIn("Alice was looking at her two feet on the path.", "King"));
+  assert.ok(!namedIn("Alice was looking at her two feet on the path.", "Two"));
+  assert.ok(!namedIn("Alice was looking at her two feet on the path.", "Pat"));
 });
